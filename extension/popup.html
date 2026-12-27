@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>nagi 助手</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img class="mark" src="images/mark.png" alt="nagi">
+    <div class="names">
+      <h1>nagi <em>助手</em></h1>
+      <p>登录态与已授权流，只在本机传输</p>
+    </div>
+  </div>
+  <span class="conn checking" id="conn"><i></i><span>检测中</span></span>
+</header>
+
+<div class="banner" id="banner" hidden>
+  <div>
+    <b>没找到nagi</b>
+    <span>先双击项目文件夹里的 nagi.exe，再重试</span>
+  </div>
+  <button class="linkbtn" id="retry" type="button">重试</button>
+</div>
+
+<section class="card">
+  <div class="cardhead">
+    <span>这个页面</span>
+    <span class="count" id="streamNote">图 / 视频 / 直播，按页面自动选路</span>
+  </div>
+  <div class="row">
+    <button class="btn primary" id="grabStream" type="button" data-app>发给 nagi 下载</button>
+  </div>
+</section>
+
+<section class="card">
+  <div class="cardhead">
+    <span class="host" id="host">当前标签页</span>
+    <span class="count" id="siteCount"></span>
+  </div>
+  <div class="row">
+    <button class="btn primary" id="sendSite" type="button" data-app>发送到nagi</button>
+    <button class="btn ghost" id="exportSite" type="button" data-local>导出 .txt</button>
+    <button class="btn ghost" id="copySite" type="button" data-local>复制</button>
+  </div>
+</section>
+
+<section class="card">
+  <div class="cardhead">
+    <span>已登录站点</span>
+    <span class="count">按域名自动识别</span>
+  </div>
+  <div class="sites" id="sites"></div>
+  <div class="row">
+    <button class="btn" id="sendAll" type="button" data-app>发送全部 cookie</button>
+    <button class="btn ghost" id="exportAll" type="button" data-any>导出全部 .txt</button>
+  </div>
+</section>
+
+<div class="status" id="status" role="status"></div>
+
+<footer class="foot">nagi <span id="ver"></span>　不上传任何数据　·　Chrome / Edge / Chromium 102+</footer>
+
+<script type="module" src="popup.js"></script>
+</body>
+</html>

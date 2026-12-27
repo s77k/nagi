@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "nagi 助手",
+  "version": "0.1.4",
+  "description": "把浏览器里的登录态或已授权流地址交给本机的 nagi。数据不离开这台电脑。",
+  "permissions": ["cookies", "downloads", "tabs", "scripting", "webRequest", "storage", "clipboardWrite"],
+  "background": { "service_worker": "background.js" },
+  "host_permissions": ["<all_urls>"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "nagi 助手",
+    "default_icon": {
+      "16": "images/icon16.png",
+      "32": "images/icon32.png",
+      "48": "images/icon48.png",
+      "128": "images/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "images/icon16.png",
+    "32": "images/icon32.png",
+    "48": "images/icon48.png",
+    "128": "images/icon128.png"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "nagi@local",
+      "strict_min_version": "128.0"
+    }
+  }
+}
