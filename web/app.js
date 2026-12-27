@@ -479,7 +479,7 @@ async function loadEnv() {
   // 收尾统一是停任务 → 清残留，这里别再把它摆回去。
   // 读不到 env 时按"非窗口"处理 —— 宁可少摆一颗，也不留点了没反应的键。
   syncWindowOnlyRows(!!(d && d.in_window));
-  // 环境与更新那张卡：进来就把四件的当前版本亮出来（后台跑，不挡首屏）。
+  // 环境与更新那张卡：进来就把五件的当前版本亮出来（后台跑，不挡首屏）。
   api("/api/updates").then(d => renderUpdates(d.components)).catch(err => {
     // 失败也别静默吞：留一行人话；切一次页签会重拉（goView 的 loadEnv 路径）。
     renderUpdates([]);
@@ -3085,24 +3085,28 @@ function renderUpdates(comps) {
     const mid = el("div");
     // ⚠ 别给 el() 传第四个实参：它只有 (tag, cls, text) 三个形参，
     // 多传的那个会被静默丢掉 —— 「· 最新 X」就是这么永远不显示的。
+    const missing = !c.version;
     mid.append(el("div", "dt",
-      (c.version ? `当前 ${c.version}` : "当前版本未知") +
+      (c.version ? `当前 ${c.version}` : "未安装") +
       (c.latest ? ` · 最新 ${c.latest}` : "")));
     // 用 stateText 而不是 state：顶层那个 state 是整个应用的核心状态对象，
     // 这里只是一句给升级状态看的提示文字，同名会在这个函数里把全局遮掉。
-    const stateText = c.state === "applying" ? "升级中…"
+    const stateText = c.state === "applying" ? (missing ? "下载安装中…" : "升级中…")
       : c.state === "checking" ? "检查中…"
-      : c.state === "ok" ? "已升级" + (c.note ? ` · ${c.note}` : "")
+      : c.state === "ok" ? "已完成" + (c.note ? ` · ${c.note}` : "")
       : c.state === "failed" ? (c.note || "失败")
-      : c.latest && !c.version ? "有新版"
-      : c.latest && c.version && !c.version.startsWith(c.latest) ? "有新版" : "已是最新";
+      : missing && c.url ? "可下载安装"
+      : missing ? "未安装，点按钮自动查最新版并下载"
+      : c.latest && !c.version.startsWith(c.latest) ? "有新版" : "已是最新";
     mid.append(el("div", "hint", stateText));
     row.append(mid);
-    const btn = el("button", "btn sm ghost", "升级");
+    const manual = c.name === "pot";
+    const btn = el("button", "btn sm ghost", manual ? "手动" : missing ? "下载" : "升级");
     btn.type = "button";
-    // 「已升级」也要能再点：升级成功后状态停在 ok，不放开的话想再升一次得先点一遍
-    // 「检查更新」——那一步对已经升过的人毫无意义。
-    btn.disabled = (c.state !== "idle" && c.state !== "failed" && c.state !== "ok") || !c.url;
+    // 「已完成」也要能再点：升级成功后状态停在 ok，不放开的话想再升一次得先点一遍
+    // 「检查更新」——那一步对已经升过的人毫无意义。缺失组件不要求先检查：后端会现查
+    // 下载地址再安装。
+    btn.disabled = manual || (c.state !== "idle" && c.state !== "failed" && c.state !== "ok") || (!missing && !c.url);
     btn.addEventListener("click", async () => {
       btn.disabled = true;
       btn.dataset.pending = "1";
@@ -3117,6 +3121,7 @@ function renderUpdates(comps) {
 }
 
 let updatesPollFails = 0;
+let updatesBusy = false;
 function pollUpdates() {
   clearTimeout(updatesTimer);
   const delay = updatesPollFails > 0 ? Math.min(2000 * (2 ** updatesPollFails), 10000) : 2000;
@@ -3124,8 +3129,12 @@ function pollUpdates() {
     try {
       const d = await api("/api/updates");
       updatesPollFails = 0;
+      const busy = (d.components || []).some(c => c.state === "checking" || c.state === "applying");
+      const settled = updatesBusy && !busy;
+      updatesBusy = busy;
       renderUpdates(d.components);
-      if ((d.components || []).some(c => c.state === "checking" || c.state === "applying")) pollUpdates();
+      if (busy) pollUpdates();
+      else if (settled) loadEnv().catch(() => {}); // 下载/升级完成后刷新自检与顶栏
     } catch (e) {
       updatesPollFails++;
       if (updatesPollFails <= 2) {
@@ -3151,7 +3160,7 @@ $("#btnCheckUpdates").addEventListener("click", async (ev) => {
   btn.disabled = true;
   try {
     await api("/api/updates/check", { method: "POST" });
-    toast("正在查四个组件的最新版");
+    toast("正在查五个组件的最新版");
     pollUpdates();
   } catch (e) {
     toast(e.message, "bad");
