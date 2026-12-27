@@ -1,0 +1,41 @@
+# 构建产物：随时可由 go build 重建，入库只会让仓库每次涨 8.8 MB
+/nagi.exe
+/nagi1.exe
+/nagi2.exe
+/nagi*.exe~
+
+# 外挂二进制与运行时（bin 约 378 MB：ffmpeg/ffprobe/node/yt-dlp/bgutil）
+bin/
+
+# 用户数据与账号会话 —— 一律不入库
+# data/cookies/ 是各站点登录态，data/browser-profile/ 是 Chrome 会话目录
+# data/tasks.json data/pot_skip.json data/segments.json 是运行时状态
+# 三个数据类目录都**锚定到根**：不锚定的模式会连任意层级的同名目录一起忽略，
+# 测试往源码树里写的 data/ 就这样藏了很久（git status 看不见，谁也不删）。
+/data/
+
+# 素材成品与日志
+/media/
+/logs/
+
+# 手工还原点，体积会累积
+.bak-*/
+
+# 设计链路产物（若某天跑了产品设计的完整流程）
+spark-output/
+
+# 系统噪声
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+__pycache__/
+
+brand/*.tmp
+
+# 图标资源：**必须入库**。rsrc.syso 是 Go 在 Windows 上自动链接的资源对象
+# （exe 的图标就来自它），nagi.ico 是它的源。11-04 之前这两条被排在 ignore 里，
+# 表现是新 clone 的仓库 `go build` 出来的 exe 静默没有图标、而且不报错 ——
+# 仓里又没有生成 syso 的脚本，所以它们只能是"构建输入"，不是"构建产物"。
+# （原来那条 ignore 的动机是"别每次构建都让仓库涨 8.8 MB"，那是 nagi.exe 的规矩，
+#  124 KB 的资源文件不适用。）
