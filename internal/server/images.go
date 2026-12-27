@@ -66,7 +66,7 @@ func (s *Server) handleImageScan(w http.ResponseWriter, r *http.Request) {
 	// 缺 gallery-dl 是安装问题，先报掉，不必为一条注定用不了的链接去联网展开短链。
 	if gallerydl.Exe() == "" {
 		writeErr(w, http.StatusServiceUnavailable,
-			"程序目录的 bin 文件夹里没有 gallery-dl.exe，图文识别用不了。把它放回去再试")
+			"程序目录的 bin 文件夹里没有 gallery-dl.exe，图文识别用不了。到「设置 → 维护 → 环境与更新」点「检查更新」后可下载安装，或手动把它放进 bin 文件夹再试")
 		return
 	}
 	// 分享短链先展开（t.co / b23.tv / v.douyin.com 等本身没有帖子形状），
