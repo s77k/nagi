@@ -131,7 +131,7 @@ func checkYtdlp(s config.Settings) Item {
 	// 函数里，这里再手写一遍就是第四份拷贝。
 	detail = textutil.Clip(detail, 160, "")
 	return item("ytdlp", "yt-dlp", "missing", detail, "", true,
-		"把 yt-dlp.exe 放进 bin\\ 目录（或在命令行 pip install -U yt-dlp）")
+		"到「设置 → 维护 → 环境与更新」点「检查更新」后下载安装，或把 yt-dlp.exe 放进 bin\\ 目录（也可在命令行 pip install -U yt-dlp）")
 }
 
 func checkFfmpeg(s config.Settings) Item {
@@ -139,7 +139,7 @@ func checkFfmpeg(s config.Settings) Item {
 	rc, out := runQuiet(exe, []string{"-version"}, 10*time.Second)
 	if rc != 0 || strings.TrimSpace(out) == "" {
 		return item("ffmpeg", "ffmpeg", "missing", "无法读取 FFmpeg 版本："+exe, "", true,
-			"检查设置中的路径；留空时优先使用自带的 bin/ffmpeg.exe，其次查找 PATH")
+			"到「设置 → 维护 → 环境与更新」点「检查更新」后下载安装，或把 ffmpeg.exe / ffprobe.exe 放进 bin\\（也可在设置中手填路径）")
 	}
 	head, _, _ := strings.Cut(strings.TrimSpace(out), "\n")
 	ver := textutil.Clip(head, 40, "")
