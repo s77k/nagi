@@ -76,7 +76,7 @@ func TestSettleUpdateCheckResetsStuckChecking(t *testing.T) {
 	}
 }
 
-// /api/updates 会起最多四个子进程（各 20 秒超时）去问版本，属于"能被跨站 <img>
+// /api/updates 会起最多五个子进程（各 20 秒超时）去问版本，属于"能被跨站 <img>
 // 轰"的 GET —— 与 /api/env?force=1 同类，必须要求 X-nagi。UI 的 api() 每个请求
 // 都带这个头，扩展只打 /api/ping，加这道闸对正常使用零成本。
 func TestUpdatesRequiresNagiHeader(t *testing.T) {
@@ -135,7 +135,7 @@ func TestCleanupTempKeepsUpgradeStageWhileApplying(t *testing.T) {
 	}
 }
 
-// 四个二进制都探测不到（正是「识别出故障」时）out 为空，旧写法不刷
+// 五个二进制都探测不到（正是「识别出故障」时）out 为空，旧写法不刷
 // versionCacheAt、读侧又要求 len(versionCache)>0，于是每次 GET /api/updates
 // 都重起 4 个子进程。这里钉住「空结果也进 60 秒缓存」：直接把缓存设成
 // 「新鲜的空结果」，若命中，cachedVersions 提前返回、时间戳不会被刷新，
