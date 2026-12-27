@@ -760,6 +760,19 @@ func FfmpegProxyArgs(s Settings) []string {
 	return []string{"--downloader-args", "ffmpeg_i1:-http_proxy " + httpProxy}
 }
 
+// GalleryDLExe is the bundled gallery-dl executable (bin/gallery-dl.exe).
+// Empty means it is missing — the image scanner reports that directly and the
+// update page can install it into this same path.
+func GalleryDLExe() string {
+	for _, name := range []string{"gallery-dl.exe", "gallery-dl"} {
+		p := filepath.Join(Root, "bin", name)
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return p
+		}
+	}
+	return ""
+}
+
 // PotExe is the bundled PO-token helper. Empty means it was not shipped, and
 // callers must then pass no PO-token flags at all.
 func PotExe() string {
