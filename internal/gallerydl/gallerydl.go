@@ -31,16 +31,9 @@ import (
 )
 
 // Exe 定位随包携带的 gallery-dl.exe（bin\ 里）。空串表示没有：调用方自己决定
-// 怎么向用户说明（扫描端给安装指引），不在这里猜。
-func Exe() string {
-	for _, name := range []string{"gallery-dl.exe", "gallery-dl"} {
-		p := filepath.Join(config.Root, "bin", name)
-		if st, err := os.Stat(p); err == nil && !st.IsDir() {
-			return p
-		}
-	}
-	return ""
-}
+// 怎么向用户说明（扫描端给安装指引），不在这里猜。路径解析收在 config 一份，
+// 供更新下载安装与自检共用。
+func Exe() string { return config.GalleryDLExe() }
 
 // 帖子级 URL 才扫。**帖子级是这条通道的命根子**：gallery-dl 对个人主页/时间线
 // 也能抽，但那会把整个账号的图全倒进勾选器，一次粘贴就是几千张卡片——必须挡
