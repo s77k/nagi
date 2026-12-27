@@ -1,0 +1,1312 @@
+/* nagi —— 克制的中性色系，玻璃只用在浮层 */
+:root{
+  /* 白天页面底是淡紫 #dbd2e9（H264；11-22 他反馈 #e6dcf5 偏亮，三值压一档、
+     饱和同收）。
+     ⚠ 渐变的起点不能是纯白：窗口底色（Win32 那层，拖边 resize 时会露出来）
+     只能填纯色，取的是 --bg；渐变若从纯白起，露出来的边就与页面差出一整档，
+     拖窗口时四周一圈白边（11-01 实测）。
+     ⚠ --bg 必须是**纯色**不能是渐变：它被当"反色"用在主按钮字、焦点环外圈、
+     勾选箭头（.btn.primary / .preset.on / :focus-visible 的 box-shadow），
+     渐变只能给 body 走 --bg-grad。 */
+  /* 11-22 他反馈浅紫太亮：底/渐变顶/二级底三值各压一档，饱和同收。
+     对比度全部变好（底变深＝墨字/accent 对比上升），窗口底纯色口径不变。 */
+  --bg:#dbd2e9; --bg-grad:linear-gradient(180deg,#f2eef9 0%,#dbd2e9 100%);
+  --bg-2:#cbbfe2; --panel:#fff; --panel-2:#faf8fd;
+  /* 侧栏那层"比页面底亮一档"的白纱（--side）11-03 撤了：它和顶栏右半的
+     --glass、主区的透明凑成三种白，在 236px 与 36px 两条线上各留一道缝。
+     现在三层同一片底，接缝没有；侧栏与主区的分界交给选中态胶囊。 */
+  /* muted 压过两轮：先是 #7b8494 → #646d7b（原值在三种底色上只有 3.25–3.77:1）；
+     换淡紫底后又掉到 3.90:1（紫底比原灰底暗一截），再压到 #4d5663。
+     现值为：页面底 5.63 / 底二 4.71 / 白面板 7.43。 */
+  --ink:#16181d; --ink-2:#4a5160; --muted:#4d5663;
+  --line:rgba(16,18,24,.09); --line-2:rgba(16,18,24,.06);
+  /* 左栏那条分隔线单独一档：他要"留一条线分隔开"+"再粗一点"+"颜色更深点"。
+     2px + .16 的深色，压在淡紫底上实测比两侧暗 35（原来 .06 只有 13）。 */
+  --side-line:rgba(16,18,24,.16);
+  /* 全站只有一种强调色：链接、进行中、进度条、拖放高亮、选中都走 --accent，
+     主操作仍是墨黑（--ink）。当前是紫 #992bff：11-02 他亲选的色相，原来的
+     清透蓝换掉了。对比度与换色前持平 —— 白面板 5.07（原 5.09）、页面底
+     #e6dcf5 3.84（原 3.86）、白字压在主色上 5.07（AA 过）。
+     accent-soft 仍取 8%：淡紫底 + 8% 的软底小字够读，再深就开始糊成一块。
+     ⚠ 页面底那一档 3.84 够图形（3:1），不够正文链接的 4.5 —— 这是淡紫底本身
+     决定的，蓝和紫同一档，不是这次换色换来的。 */
+  --accent:#992bff; --accent-soft:rgba(153,43,255,.12);
+  /* 中间档强调：进行中进度条、运行态的柔和紫。#9977CC 明度居中（L≈63%），
+     当整页背景两头不讨好（实测账在 11-22 对话），当「活动元素填充」正好。 */
+  /* 进度条统一绿（用户 11-22 点名 #77DD77）：深色原值直接用；浅色轨道是
+     淡紫（明度≈0.62），#77DD77 明度≈0.57，对比≈1:1 会隐身，故浅色用同
+     色相深一档。状态语义由状态胶囊+卡片左色条承载，条本身只表进度。 */
+  --bar-green:#3e9c5b;
+  /* 按钮实底上的 inset 高光：浅色底白高光可见，深色底（--ink 近白）要换暗高光。 */
+  --press-hi:rgba(255,255,255,.14);
+  /* 输入控件面板：白底细边（原 --bg-2 实心紫块不像可输入的东西，11-22 截图评审）。 */
+  --field:#ffffff; --field-line:rgba(16,18,24,.14);
+  /* 次阶：浅色下比主色深一档（悬停/按下），深色下反过来变亮一档。 */
+  --accent-2:#6608ba;
+  /* 选中与强调色同源：语义不同、颜色同一，避免一屏出现两种强调色。 */
+  --sel:var(--accent); --sel-soft:var(--accent-soft);
+  /* 压在强调色/危险色实底上的字与图标：浅色用纯白（对 --accent 5.07:1），
+     深色两套各换成近黑的页面底（对亮紫/亮红 8:1 以上）。别写死 #fff，
+     也别用 --bg —— 浅色淡紫压紫只有 3.84:1，不够正文 4.5。 */
+  --on-accent:#fff;
+  /* 卡片式类透明（11-04 他点的口径："紫色需要变成卡片一样的类透明效果"）：
+     --raise 是卡片材质的半透明版 —— 侧栏选中胶囊、悬停、清理区的选中行、
+     卡内层容器都铺它，是"浮起一层"而不是"涂一块实色"。
+     --sel-line 给这层软底压一道细紫环，选中态光靠底色分不清时靠它。 */
+  --raise:rgba(255,255,255,.62);
+  /* 选中细紫环：.30 在淡紫底上肉眼几乎读不出环，提到 .55（夜色两块 .38→.60）。 */
+  --sel-line:rgba(153,43,255,.55);
+  /* ok / warn 同色系压深：在各自的 soft 底上原本只有 4.30 / 4.41:1。 */
+  --ok:#0f7351; --ok-soft:rgba(15,115,81,.10);
+  --warn:#8d5a06; --warn-soft:rgba(141,90,6,.11);
+  --bad:#b3323c; --bad-soft:rgba(179,50,60,.10);
+  /* 语义红（代理断开/空间不足/下载失败/失败卡左条）焊死；装饰性红
+     （删除记录这类低危 ghost 钮）走淡档——用户 11-22：红可淡，真错误必须红。 */
+  --bad-quiet:#c46e75;
+  /* 标度：圆角 5 档（嵌套律 16→12→8→6）、字号 7 档、间距 4px 基准、时长 2 档 */
+  --r-xs:6px; --r-s:8px; --r-m:12px; --r-l:16px; --r-pill:999px;
+  --fs-micro:10.5px; --fs-xs:11px; --fs-sm:12px; --fs-md:13px;
+  --fs-lg:14px; --fs-xl:16px; --fs-2xl:18px;
+  --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-6:24px;
+  --dur-1:140ms; --dur-2:220ms;
+  --shadow-s:0 1px 2px rgba(16,18,24,.05), 0 1px 1px rgba(16,18,24,.04);
+  --shadow-m:0 4px 16px rgba(16,18,24,.07), 0 1px 3px rgba(16,18,24,.05);
+  --shadow-l:0 18px 44px rgba(16,18,24,.13), 0 2px 8px rgba(16,18,24,.06);
+  /* 列表卡专用的一档阴影（11-03 照 Nonoka 的 .media-card 复刻）。
+     为什么不直接用 --shadow-s：那条还被页签选中态与按钮按下去用着，加粗它会连带变重。
+     Nonoka 的卡片**不悬停也有一层 0 8px 24px 的环境投影**，所以卡片是"浮在页面上的实体"；
+     我们原来只有 2px，卡片更像贴在页面上的一块玻璃。
+     悬停再加高一层，并套一圈 3px 的强调色柔光环 + 边框转强调色。 */
+  --card-shadow:0 1px 2px rgba(16,18,24,.05), 0 8px 24px rgba(16,18,24,.09);
+  --card-shadow-hover:0 2px 6px rgba(16,18,24,.07), 0 14px 34px rgba(16,18,24,.14);
+  --card-ring:0 0 0 3px rgba(153,43,255,.14);
+  --card-line-hover:rgba(153,43,255,.42);
+  --glass:rgba(255,255,255,.72);
+  --glass-line:rgba(16,18,24,.08);
+  /* 卡片底。11-02 来回三次定的是"白 + 磨砂 + 边缘高光"的玻璃配方（.58 + blur 28px），
+     11-03 他看了 Nonoka 的卡片之后改口径：**要实体感**。Nonoka 的卡片是
+     `color-mix(panel 97%, raised)` —— 完全不透明的实底，靠"常态 24px 环境投影 +
+     悬停柔光环 + 顶部一道高光"浮起来，玻璃只用在缩略图角标那种小东西上。
+     所以这一档换成不透明白。**11-04 把六处 `backdrop-filter:var(--card-blur)` 一起删了**
+     —— 那三套主题块里 `--card-blur` 全是 `none`，声明留着就是让合成器白看一眼
+     （文档 §7.12 那句"不透明的面再叠 backdrop-filter 是白耗合成"说的就是它）。
+     ⚠ 想退回玻璃：`--card` 改回 rgba(255,255,255,.58)，并在这六处
+     （.task / .setfoot / 外层组规则 / .libcard / .picker-box / .quitbox）重新加
+     `backdrop-filter:blur(28px) saturate(1.45)`，两处深色块同步。
+     浮层（退出确认 / 换目录确认 / 图片选择器）仍与卡片同一材质 —— 那条口径不变。 */
+  --card:#fdfbff; --card-line:rgba(16,18,24,.12);
+  --card-hi:inset 0 1px 0 rgba(255,255,255,.75), inset 0 -1px 0 rgba(255,255,255,.30);
+  /* 页面底的两团柔光（左上偏靛紫、右上偏亮紫，右边那团就是 --accent），
+     压在渐变之上、内容之下。
+     它不承载任何信息，作用只有一个：让玻璃卡有的可透 —— 平铺的纯色底上，
+     半透明卡片透出来的还是同一片颜色，玻璃感等于零。 */
+  --bg-bloom:radial-gradient(1100px 620px at 12% -8%, rgba(124,92,216,.34), transparent 62%),
+             radial-gradient(900px 520px at 104% 2%, rgba(153,43,255,.22), transparent 58%);
+  --ease:cubic-bezier(.2,.8,.2,1);
+  /* 位移类（卡片抬起、滑块、开关、折叠箭头）单独一条曲线：起步快、尾巴长，
+     接近弹簧的临界阻尼，不回弹 —— 颜色与透明度仍走 --ease，两者混用会让
+     "整块在动"和"颜色在变"不是同一个节奏。 */
+  --ease-out:cubic-bezier(.16,1,.3,1);
+  --font-mono:ui-monospace,"Cascadia Mono","JetBrains Mono",Consolas,monospace;
+  /* 原生控件（滚动条、下拉、输入框）跟着主题走：深色下不声明的话，Windows 的
+     下拉与滚动条仍是浅色一块。 */
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#17131f; --bg-grad:var(--bg); --bg-2:#211b30; --panel:#221c2f; --panel-2:#28213a;
+    --ink:#f2eef9; --ink-2:#bcb3cc; --muted:#9a93a8;
+    --line:rgba(220,205,255,.10); --line-2:rgba(220,205,255,.06);
+    --side-line:rgba(220,205,255,.18);
+    --accent:#c4a0ff; --accent-soft:rgba(196,160,255,.15); --accent-2:#dcc6ff;
+    --press-hi:rgba(6,2,14,.20);
+    --bar-green:#77dd77;
+    --field:#2a2340; --field-line:rgba(220,205,255,.16);
+    --sel:var(--accent); --sel-soft:var(--accent-soft);
+    --on-accent:var(--bg);
+    --raise:rgba(255,255,255,.055);
+    --sel-line:rgba(196,160,255,.60);
+    --ok:#3ec48c; --ok-soft:rgba(62,196,140,.14);
+    --warn:#e0a63f; --warn-soft:rgba(224,166,63,.14);
+    --bad:#f0757f; --bad-soft:rgba(240,117,127,.14);
+    --bad-quiet:#e08a92;
+    --shadow-s:0 1px 2px rgba(6,2,14,.45); --shadow-m:0 6px 20px rgba(6,2,14,.46);
+    --card-shadow:0 1px 2px rgba(6,2,14,.45), 0 8px 24px rgba(6,2,14,.40);
+    --card-shadow-hover:0 2px 6px rgba(6,2,14,.42), 0 14px 34px rgba(6,2,14,.50);
+    --card-ring:0 0 0 3px rgba(196,160,255,.16);
+    --card-line-hover:rgba(196,160,255,.46);
+    --shadow-l:0 22px 54px rgba(6,2,14,.58);
+    --glass:rgba(34,27,46,.74); --glass-line:rgba(220,205,255,.10);
+    --card:#241d31; --card-line:rgba(255,255,255,.13);
+    --card-hi:inset 0 1px 0 rgba(255,255,255,.11);
+    --bg-bloom:radial-gradient(1100px 620px at 12% -8%, rgba(124,92,216,.30), transparent 62%),
+               radial-gradient(900px 520px at 104% 2%, rgba(196,160,255,.20), transparent 58%);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  /* 深色不作渐变：夜底加白渐变只会把整页洗灰，--bg-grad 直接退回纯色。 */
+  --bg:#17131f; --bg-grad:var(--bg); --bg-2:#211b30; --panel:#221c2f; --panel-2:#28213a;
+  --ink:#f2eef9; --ink-2:#bcb3cc; --muted:#9a93a8;
+  --line:rgba(220,205,255,.10); --line-2:rgba(220,205,255,.06);
+  --side-line:rgba(220,205,255,.18);
+  --accent:#c4a0ff; --accent-soft:rgba(196,160,255,.15); --accent-2:#dcc6ff;
+  --press-hi:rgba(6,2,14,.20);
+  --bar-green:#77dd77;
+  --field:#2a2340; --field-line:rgba(220,205,255,.16);
+    --sel:var(--accent); --sel-soft:var(--accent-soft);
+  --on-accent:var(--bg);
+  --raise:rgba(255,255,255,.055);
+  --sel-line:rgba(196,160,255,.60);
+  --ok:#3ec48c; --warn:#e0a63f; --bad:#f0757f;
+  --ok-soft:rgba(62,196,140,.14); --warn-soft:rgba(224,166,63,.14); --bad-soft:rgba(240,117,127,.14);
+  --bad-quiet:#e08a92;
+  --glass:rgba(34,27,46,.74); --glass-line:rgba(220,205,255,.10);
+  --card:#241d31; --card-line:rgba(255,255,255,.13);
+  --card-hi:inset 0 1px 0 rgba(255,255,255,.11);
+  --bg-bloom:radial-gradient(1100px 620px at 12% -8%, rgba(124,92,216,.30), transparent 62%),
+             radial-gradient(900px 520px at 104% 2%, rgba(196,160,255,.20), transparent 58%);
+  /* 深色阴影要连 s/m/l 一起换：只换 l 的话卡片仍用浅色阴影，在深底上
+     等于没有——卡片会整片贴死在背景里。上面 @media 那条深色分支与本块
+     的 token 必须同步维护，两处同值，缺一项就会在某一套深浅下露出来。 */
+  --shadow-s:0 1px 2px rgba(6,2,14,.45); --shadow-m:0 6px 20px rgba(6,2,14,.46);
+  --card-shadow:0 1px 2px rgba(6,2,14,.45), 0 8px 24px rgba(6,2,14,.40);
+  --card-shadow-hover:0 2px 6px rgba(6,2,14,.42), 0 14px 34px rgba(6,2,14,.50);
+  --card-ring:0 0 0 3px rgba(196,160,255,.16);
+  --card-line-hover:rgba(196,160,255,.46);
+  --shadow-l:0 22px 54px rgba(6,2,14,.58);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%}
+body{
+  /* 顶栏 + 主体竖排：顶栏钉住，主体吃掉剩下的高度。
+     渐变走 --bg-grad：fixed 让它钉在视口上，内容变长时不会被拉成一道长坡。 */
+  display:flex;flex-direction:column;min-height:100vh;
+  background:var(--bg-grad) no-repeat fixed; color:var(--ink);
+  font:14px/1.65 -apple-system,"Segoe UI Variable Text","Segoe UI","Microsoft YaHei","Noto Sans CJK SC","Yu Gothic","Meiryo",sans-serif;
+  font-feature-settings:"tnum" 1,"cv11" 1; -webkit-font-smoothing:antialiased;
+}
+/* 柔光层（--bg-bloom）：钉在视口上，压在渐变之上、内容之下。
+   ⚠ 必须 fixed 且脱离流：absolute 会随页面变长被拉成一道长坡（--bg-grad 当初
+   就是这么踩的坑）；而它是 position:fixed 所以不会变成 body 的 flex 子项。
+   它唯一的用处是给玻璃卡一点可透的东西 —— 平铺纯色底上，半透明卡片透出来
+   的还是同一片颜色，玻璃感等于零。 */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:var(--bg-bloom)}
+code,input,select,textarea{font-family:var(--font-mono)}
+button{font:inherit;color:inherit}
+/* 键盘焦点统一样式，鼠标点击不打扰。
+   双色环：内层墨黑（深色主题下是近白），外层页面底色 —— 在任何表面上
+   都成立，也就不必再借强调色来表达「焦点在这」。
+   顶栏可点的胶囊是 `<button>`（app.js 的 chipJump），走 button 这条规则；
+   唯一不可点的只有「自检中…」占位，它不参与焦点。Cookies 的拖放区有 tabindex。 */
+:where(a,button,input,select,textarea,summary,.tab,.dropzone,.langchip,.preset):focus-visible{
+  outline:2px solid var(--ink);outline-offset:2px;border-radius:inherit;
+  box-shadow:0 0 0 4px var(--bg)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:var(--r-pill);border:3px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:var(--muted);background-clip:content-box;border:3px solid transparent}
+
+/* ---------- 自绘顶栏（原生标题栏已摘掉）----------
+   左半跟侧栏同色（--side）、右半跟主区同色，中间不画任何分割线 —— 所以
+   看不出"窗口"与"内容"的接缝。整条都能拖窗口；右上角三个按钮是自绘的
+   最小化 / 最大化 / 关闭，关闭走的就是 × 那条路（退出 / 最小化到托盘）。 */
+.titlebar{
+  position:sticky;top:0;z-index:50;flex:none;
+  display:grid;grid-template-columns:236px minmax(0,1fr);
+  height:36px;user-select:none;-webkit-user-select:none;
+  /* 拖拽不归 CSS：Go 侧窗口过程接 WM_NCHITTEST（internal/webview 的 hitDragBar），
+     命中顶栏就回 HTCAPTION，拖动 / 双击最大化 / 贴边分屏全由 Windows 接管。
+     右上角三键那一片由 Go 侧的 inButtonZone 主动让开，按在按钮上是点击、
+     不是拖窗口，所以这里不需要再排除什么。
+     ⚠ 原来这里写的 --wails-non-client-region / --wails-draggable 已删：
+     那两个属性只有 Wails 自己注入的 runtime.js 会读，而我们加载的是外部 URL
+     （127.0.0.1:8765），runtime 永远进不来 —— 没有读者的声明，11-02 清掉。 */
+}
+/* 左半不铺色：它下面就是侧栏那一列，而侧栏也不铺 —— 两边都直接透出页面底，
+   所以顶栏与侧栏之间没有横缝（11-03 他报"分界线"：原来左半铺 --side 50% 白，
+   右半铺 --glass 72% 白，主区是透明，同一个平面被涂了三种白）。 */
+.tb-left{background:none}
+/* 右半必须**不透明**（内容滚上来不能从空间胶囊底下透出去，11-02 那条不变），
+   但铺的东西要和主区完全同一份：同一支视口固定的渐变 + 同一团视口固定的柔光。
+   `background-attachment:fixed` 让这两层按视口坐标画，于是与 body / body::before
+   逐像素相同 ⇒ 顶栏下沿那条 ΔR15 ΔG19 的横缝消失，同时照样挡住滚动内容。 */
+.tb-right{display:flex;align-items:center;justify-content:flex-end;gap:7px;
+  padding:0 10px 0 12px;min-width:0;
+  background:var(--bg-bloom), var(--bg-grad);
+  background-repeat:no-repeat;background-attachment:fixed}
+/* 状态条只横向滚动、不裁掉：窄窗时四类常驻状态仍要够得着。
+   留 3px 内边距（用负外边距抵回占位）：可点胶囊的键盘焦点环/高亮在滚动容器里
+   不被裁掉，视觉位置不变。 */
+.tb-right .envstrip{flex-wrap:nowrap;overflow-x:auto;padding:3px;margin:-3px}
+.tb-sep{width:1px;height:16px;flex:none;background:var(--line-2)}
+/* 窗口三键：系统标题栏被摘掉了，这三个只能自己画。用 --ink 而不是 --ink-2
+   —— 它们只有 32×27，再压一档灰度在深底上就糊了。 */
+.winbtn{width:32px;height:27px;flex:none;display:grid;place-items:center;
+  border:0;border-radius:var(--r-xs);background:transparent;color:var(--ink);
+  cursor:pointer;font-size:13px;line-height:1;font-weight:500;
+  transition:background var(--dur-1) var(--ease),color var(--dur-1) var(--ease)}
+.winbtn:hover{background:var(--bg-2)}
+/* 只有关闭键在悬停时变红：这是全站唯一允许用红的交互态（§2 第 12 条，
+   红只留给真的"东西没了"），而关窗口确实就是那个意思。 */
+.winbtn.win-close:hover{background:var(--bad);color:var(--on-accent)}
+
+/* ---------- 侧栏：入口常驻，收起时只留图标 ----------
+   原是顶栏页签：切一次要抬头、横向找位置，窄窗口下还会被挤没。改成左侧
+   常驻栅格（参照 Nonoka 的 224px 侧栏）：入口固定在同一列、图标领路，切换退化
+   成"鼠标往左一撇"；环境条与主题开关沉到底部，跨页签常驻 —— 不必为了
+   "还剩多少空间 / 出口通不通"专门切回设置页看一眼。 */
+.app-shell{display:grid;grid-template-columns:236px minmax(0,1fr);flex:1;min-height:0;
+  transition:grid-template-columns var(--dur-2) var(--ease)}
+.sidebar{
+  /* top 与 height 都要让开状态条那 36px，否则侧栏会顶到它底下。
+     不铺底色（11-03 撤了 --side 那层 50% 白纱 —— 它和顶栏右半、主区凑成三种白，
+     在 236px 那条线上留一道色阶），但**保留右边这条分隔线**（他的口径：
+     "左边栏可以留一条线出来分隔开没问题" → 后来"颜色更深点，不用更粗"
+     ⇒ 宽度回到 1px，颜色走单独的 --side-line）。
+     全局 box-sizing:border-box，这条线算在 236px 那一列里面，改粗细不会推动任何控件。 */
+  position:sticky;top:36px;z-index:40;display:flex;flex-direction:column;
+  height:calc(100vh - 36px);padding:18px 12px 14px;
+  border-right:1px solid var(--side-line);
+  /* 强制独立合成层：侧栏是 sticky + 透明底 + 高 z-index 的悬浮区，WebView2
+     合成层承载（CompositionHosting）下这种区域偶尔不参与首帧合成 —— 打开时
+     左栏整片空白，悬停/交互触发重绘才出来（11-29 用户实测）。translateZ(0)
+     把它提升成自己的层，首帧就合成进去；无视觉变化，sidebar 里没有 fixed
+     后代（toaster/quitmask 都在 body 层），包含块改变无影响。 */
+  transform:translateZ(0);
+}
+.brand{display:flex;align-items:center;gap:var(--sp-3);padding:0 8px 18px}
+/* 品牌标记：用用户给的徽章图（ink-mark，小尺寸版，间距比 1024 原图宽，缩到
+   小尺寸不分线），等比缩放直接贴，轻降噪去掉缩放振铃。徽章自带深色圆角底，
+   所以深浅两套主题都用同一张，不再按主题换图 —— 抠图那版底色去不干净，弃用。 */
+.mark{width:30px;height:30px;flex:0 0 auto;border-radius:var(--r-xs);
+  background:url(/static/mark-120.png) center/contain no-repeat}
+.brand h1{margin:0;font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em}
+.brand p{margin:0;font-size:var(--fs-xs);color:var(--muted);letter-spacing:.02em}
+.tabs{display:grid;gap:3px;background:transparent;padding:0;border:0}
+.tab{
+  display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:10px;
+  width:100%;padding:9px 11px;border:0;border-radius:var(--r-s);background:transparent;
+  color:var(--ink-2);cursor:pointer;font-size:var(--fs-md);font-weight:500;text-align:left;
+  transition:background var(--dur-1) var(--ease),color var(--dur-1) var(--ease),
+             box-shadow var(--dur-1) var(--ease);
+}
+/* 悬停用实色淡紫（--bg-2）：--raise 在白天近隐形（白上叠白），看得见才算悬停。 */
+.tab:hover{color:var(--ink);background:var(--bg-2)}
+.tab.active{color:var(--accent-2);background:linear-gradient(var(--sel-soft),var(--sel-soft)),var(--raise);
+  box-shadow:inset 0 0 0 1px var(--sel-line);font-weight:600}
+/* 选中态的三层都是紫的：soft 底 + 类透明卡材质 + 细紫环，文字走 accent-2
+   （白天 #6608ba / 夜色 #dcc6ff，都是强调色"往对比方向再深/亮一档"的伙伴色，
+   两种主题下对各自的底都过 4.5）。图标走 accent —— 一屏里只有选中那颗是紫的。 */
+.tab-ico{display:grid;place-items:center;width:18px;color:var(--muted)}
+.tab-ico svg{width:16px;height:16px;display:block;fill:none;stroke:currentColor;
+  stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tab-ico svg .fill{fill:currentColor;stroke:none}
+/* 只有选中态的图标上色：一屏里只有一颗紫点，眼睛知道该看哪。 */
+.tab.active .tab-ico{color:var(--accent)}
+.tab-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab.active .pill{background:var(--accent);color:var(--on-accent);border-color:transparent}
+/* 压在紫实底上的字统一走 --on-accent：浅色纯白 5.07:1、深色近黑 8.6:1。
+   原先这里单独补两条深色覆盖，现在由两套深色块的 token 自行切换。 */
+.pill{background:var(--bg-2);color:var(--ink-2);font-size:var(--fs-xs);padding:1px 6px;border-radius:var(--r-pill);
+  border:1px solid var(--line-2);min-width:18px;text-align:center}
+/* 侧栏分组标题：五个入口挤在一列里，靠一行小字分开"看素材"和"管程序"。
+   收起态直接不画 —— 角标位子上放不下第二行字。 */
+.nav-label{margin:11px 0 3px;padding:0 10px;font-size:var(--fs-xs);letter-spacing:.06em;
+  color:var(--muted);opacity:.85}
+.nav-label:first-child{margin-top:0}
+/* 收起侧栏（学 Nonoka 的 sidebar-collapsed：236px ↔ 76px，图标领路）。
+   ⚠ 文字是**藏起来**不是删掉：`.tab-t` 留在 DOM 里用裁剪法隐藏，读屏还能念出
+   "取材/队列/…"，`display:none` 会把可及名一起抹掉。队列数字改成右上角角标 ——
+   收起不等于看不见进度。顶栏左半跟着同宽，两列的分栏线与侧栏那条竖线对齐。 */
+.railbtn{margin-left:auto}
+body.rail .railbtn{margin-left:0}
+body.rail .titlebar{grid-template-columns:76px minmax(0,1fr)}
+body.rail .app-shell{grid-template-columns:76px minmax(0,1fr)}
+body.rail .sidebar{padding-left:8px;padding-right:8px}
+body.rail .brand{flex-direction:column;align-items:center;gap:9px;padding:0 0 14px}
+body.rail .brand div{display:none}
+body.rail .nav-label{display:none}
+body.rail .tab{grid-template-columns:20px;justify-content:center;justify-items:center;gap:0;padding:10px 0;position:relative}
+body.rail .tab-t{position:absolute;display:block;width:1px;height:1px;margin:-1px;padding:0;border:0;
+  overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+body.rail .tab .pill{position:absolute;top:3px;right:6px;min-width:0;padding:0 5px;
+  display:inline-block;font-size:var(--fs-micro);line-height:15px}
+.envstrip{display:flex;gap:6px;flex-wrap:wrap}
+/* flex:none + nowrap：胶囊长在 36px 高的顶栏里，被挤到收缩时文字会折成两行、
+   把顶栏撑高；顶栏那一条自己的 overflow-x:auto 负责给它们横向让路。 */
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-sm);color:var(--ink-2);
+  background:var(--panel);border:1px solid var(--line);padding:3px 9px;border-radius:var(--r-pill);
+  cursor:default;white-space:nowrap;flex:none}
+/* 可点的顶栏胶囊：长得像胶囊也真的是按钮（点击跳到对应设置/队列位置）。 */
+.chip.jump{cursor:pointer;transition:filter var(--dur-1) var(--ease),transform var(--dur-1) var(--ease)}
+.chip.jump:hover{filter:brightness(.95)}
+.chip.jump:active{transform:translateY(.5px)}
+/* 跳转落点的高亮：一圈强调色柔和淡入再淡出，告诉人「要改的是这一格」。
+   曲线与卡片入场动画同一套缓动，滚动到位时刚好亮起，不跳帧。 */
+@keyframes jumpGlow{
+  0%{outline-color:transparent}
+  20%{outline-color:var(--accent)}
+  100%{outline-color:transparent}}
+.flash{outline:2px solid transparent;outline-offset:4px;animation:jumpGlow 1.9s var(--ease-out)}
+/* 折叠卡展开时内容轻轻浮入，顶栏跳转展开目标卡片时不生硬。 */
+@keyframes cardOpen{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.setcard[open]>.sc-body{animation:cardOpen .28s var(--ease-out)}
+/* 三种状态共用同一套「药丸」形制，只换色 —— 之前 ok 是描边胶囊而
+   error/warn 是实心药丸，并排看会像两类控件。 */
+.chip.error{background:var(--bad-soft);border-color:transparent;color:var(--bad);font-weight:500}
+.chip.warn{background:var(--warn-soft);border-color:transparent;color:var(--warn);font-weight:500}
+.chip.ok{background:var(--ok-soft);border-color:transparent;color:var(--ok);font-weight:500}
+.chip.pause{background:var(--accent-soft);border-color:transparent;color:var(--accent);font-weight:500}
+.dot{width:6px;height:6px;border-radius:50%;flex:none}
+.dot.ready{background:var(--ok)}
+.dot.warning{background:var(--warn)}
+.dot.missing{background:var(--bad)}
+
+/* ---------- 布局 ---------- */
+/* 顶栏占了 40px，主区再往下让 28px：右上角那排按钮与内容之间留出呼吸。 */
+/* ⚠ width:100% 不能省。main 是 .app-shell 的 grid 项，而 grid 项一旦有
+   auto 边距（margin:0 auto），就不再拉伸填满轨道，而是退回 fit-content ——
+   页面内容一宽它就被 max-width 顶到 1000px，窗口窄于 1000 时整片横向溢出
+   （760 宽实测 scrollWidth 1060），行尾的按钮全被推出视口，看着就像"卡片
+   缩小后按钮不见了"。写上 width:100% 才是"先填满轨道、再由 max-width 收窄
+   并居中"：窄窗口跟着轨道收缩，宽窗口仍停在 1000px 居中。 */
+main{width:100%;max-width:1000px;min-width:0;margin:0 auto;padding:28px 26px 96px}
+.view{display:none}
+.view.active{display:block}
+/* 切页签时让内容错峰浮起，而不是整块硬切。
+   ⚠ 只给 .view.active 的**直接子元素**加，绝不能加到卡片上：队列卡由 app.js 的
+   cardCache + sig 增量复用，进度推送只重建数据变化的那张卡；动画挂在卡片上就会
+   在每次重挂时闪一次。直接子元素只在切页签时重挂一次。 */
+.view.active>*{animation:rise var(--dur-2) var(--ease) backwards}
+.view.active>*:nth-child(2){animation-delay:30ms}
+.view.active>*:nth-child(n+3){animation-delay:55ms}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+/* 标题行：挤不下就换行，别把行尾那排按钮压没（每页的批量/刷新/清空都在那儿）。 */
+.rowhead{display:flex;align-items:baseline;gap:var(--sp-3);margin:var(--sp-6) 0 var(--sp-3);flex-wrap:wrap}
+/* 页面主标题：原来 13px + 次级墨色，比取材页空态那句 18px 还小 —— 一屏里最大的
+   字不在标题上，层级是反的。提到 16px 墨色，标题才真的是"这一页是什么"。 */
+.rowhead h2{margin:0;font-size:var(--fs-xl);font-weight:650;letter-spacing:-.01em;color:var(--ink);
+  text-wrap:balance}
+.rowhead .sub{font-size:var(--fs-sm);color:var(--muted);min-width:0}
+.gap{margin-left:auto;display:flex;gap:var(--sp-2);flex:none;flex-wrap:wrap}
+.empty{color:var(--muted);font-size:var(--fs-md);padding:30px 22px;text-align:center;
+  border:1px dashed var(--line);border-radius:var(--r-l);background:var(--panel-2);
+  line-height:1.7}
+
+/* ---------- 输入 ---------- */
+.grabber{display:flex;gap:var(--sp-2);background:var(--panel);border:1px solid var(--line);
+  border-radius:var(--r-l);padding:8px;box-shadow:var(--shadow-m)}
+/* min-width:0 不能省：粘贴一整条没有空格的长链接时，flex 项的 min-width:auto
+   会拒绝收缩，把行尾「解析」钮连同输入框一起顶出 .grabber。 */
+.grabber input{flex:1;min-width:0;background:transparent;border:0;color:var(--ink);padding:9px 10px;font-size:var(--fs-lg);outline:none}
+.grabber input::placeholder{color:var(--muted)}
+.hint{color:var(--muted);font-size:var(--fs-sm);margin:8px 4px 0}
+/* flex:none 是被"按钮不见了"逼出来的：flex 容器的子项默认可收缩，窗口一窄，
+   标题行里的按钮就被压成一条、字全挤没 —— 入口等于消失。按钮是最不该让
+   位的东西，所以一律不许收缩（配合下面几处容器的 flex-wrap：挤不下就换行，
+   而不是把按钮压扁）。 */
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 14px;
+  border-radius:var(--r-s);cursor:pointer;font-size:var(--fs-md);font-weight:500;white-space:nowrap;
+  transition:border-color var(--dur-1) var(--ease),box-shadow var(--dur-1) var(--ease),
+             background var(--dur-1) var(--ease),color var(--dur-1) var(--ease),filter var(--dur-1) var(--ease);
+  box-shadow:var(--shadow-s);flex:none}
+/* 位移只留给卡片（-1px）。按钮靠边框与阴影表态 —— 之前按钮抬 .5px、
+   卡片抬 1px，两套幅度并排看着像两个层级。 */
+.btn:hover{border-color:var(--ink-2);box-shadow:var(--shadow-m)}
+.btn:active{box-shadow:var(--shadow-s)}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);
+  box-shadow:inset 0 1px 0 var(--press-hi),var(--shadow-m)}
+.btn.primary:hover{filter:brightness(1.18)}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--ink-2);box-shadow:none}
+.btn.ghost:hover{background:var(--bg-2);border-color:var(--line-2)}
+.btn.sm{padding:5px 10px;font-size:var(--fs-sm);border-radius:var(--r-s)}
+/* :356 的 .btn:active 被 primary/ghost 后写的 box-shadow 盖掉，按下和悬停同形。
+   按钮不许位移（那是卡片的），只用阴影与底色给一下按下去的反馈。 */
+.btn.primary:active{box-shadow:var(--shadow-s)}
+.btn.ghost:active{background:var(--bg-2);color:var(--ink)}
+/* danger 原本只换字色，对红绿色弱近乎同形；补一道红边，底仍留给 ghost 的透明。 */
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+/* ghost 红是「删除记录」这类低危破坏钮：淡一档，语义红不动。 */
+.btn.ghost.danger{color:var(--bad-quiet);border-color:transparent}
+.btn.ghost.danger:hover{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.iconbtn{width:30px;height:30px;display:grid;place-items:center;border-radius:var(--r-s);border:1px solid var(--line);
+  background:var(--panel);cursor:pointer;box-shadow:var(--shadow-s);padding:0;flex:none}
+.iconbtn:hover{border-color:var(--ink-2)}
+/* 收起钮是侧栏里唯一不铺一块白的按钮：融入背景（11-04 他点的第一件事），
+   悬停才亮一圈紫调柔光；箭头收起时转向，指示"往这边展开"。 */
+.railbtn{border:0;background:transparent;box-shadow:none;color:var(--muted);
+  transition:background var(--dur-1) var(--ease),color var(--dur-1) var(--ease)}
+.railbtn:hover{background:var(--accent-soft);color:var(--accent-2)}
+.railbtn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round;transition:transform var(--dur-2) var(--ease-out)}
+body.rail .railbtn svg{transform:rotate(180deg)}
+
+/* ---------- 预览卡 ---------- */
+/* 卡片本身没有处理函数（renderPreview 只往里填内容和给里面的按钮挂事件），
+   所以这里不给 hover 抬升 —— 整块会动就等于承诺"这块能点"。
+   里面的 .btn / .preset / .link 的 hover 各自照旧。 */
+.preview{display:grid;grid-template-columns:264px 1fr;gap:var(--sp-4);margin-top:var(--sp-4);background:var(--panel);
+  border:1px solid var(--line);border-radius:var(--r-l);padding:12px;box-shadow:var(--shadow-m)}
+.poster{position:relative;border-radius:var(--r-m);overflow:hidden;background:var(--bg-2);aspect-ratio:16/9;
+  border:1px solid var(--line-2)}
+.poster img{width:100%;height:100%;object-fit:cover;display:block}
+.badge{position:absolute;left:8px;top:8px;background:var(--glass);backdrop-filter:blur(12px) saturate(1.6);
+  border:1px solid var(--glass-line);color:var(--ink);font-size:var(--fs-xs);padding:2px 8px;border-radius:var(--r-pill)}
+.pmeta{min-width:0}
+.pmeta h3{margin:1px 0 10px;font-size:var(--fs-xl);line-height:1.42;font-weight:600;letter-spacing:-.01em;
+  overflow-wrap:anywhere;text-wrap:balance}
+.pmeta dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 18px;margin:0 0 12px}
+.pmeta dt{font-size:var(--fs-xs);color:var(--muted)}
+.pmeta dd{margin:0;font-size:var(--fs-md);color:var(--ink-2);overflow-wrap:anywhere}
+.window{font-size:var(--fs-md);padding:9px 11px;border-radius:var(--r-m);margin-bottom:var(--sp-3);
+  background:var(--ok-soft);color:var(--ok);display:flex;gap:var(--sp-2);align-items:flex-start}
+.window.warn{background:var(--warn-soft);color:var(--warn)}
+/* 没有 .window.bad：判定这一栏只会写「完整」（默认绿）或「不完整 / 未判定」
+   （app.js 只 add("warn")），红留给真错误 —— 第三档从来没有人产出过。 */
+.gating{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:var(--sp-3)}
+.gate{font-size:var(--fs-sm);padding:3px 9px;border-radius:var(--r-pill);background:var(--warn-soft);
+  color:var(--warn);border:0;font-weight:500}
+.gate.info{background:var(--accent-soft);color:var(--accent)}
+/* 指针与 hover 只给真能点的那颗：以前每颗 gate 胶囊都带 cursor:pointer + :hover，
+   而"画质受限"那支压根没有处理函数 —— 看着能点、点了没反应。 */
+button.gate{cursor:pointer}
+button.gate:hover{filter:brightness(.94)}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:var(--sp-3)}
+.preset{border:1px solid var(--line);background:var(--panel);color:var(--ink-2);padding:6px 12px;
+  border-radius:var(--r-pill);cursor:pointer;font-size:var(--fs-md);box-shadow:var(--shadow-s);
+  transition:color var(--dur-1) var(--ease),background var(--dur-1) var(--ease),
+             border-color var(--dur-1) var(--ease),box-shadow var(--dur-1) var(--ease)}
+.preset:hover{color:var(--ink)}
+.preset.on{background:var(--sel);color:var(--on-accent);border-color:var(--sel);box-shadow:inset 0 1px 0 var(--press-hi)}
+.fmtrow{display:flex;align-items:center;gap:var(--sp-3);margin:2px 0 10px}
+/* 直播起点：一行并排的两个小按钮，选中态跟画质胶囊一致。 */
+/* 服务断开横幅：原来 sticky;top:0;z-index:60 会**盖在自绘顶栏上**（顶栏 z-index:50
+   且同在 body 流里），右边三颗窗口键被压住点不到；改 fixed 并从 36px 顶栏下沿
+   开始，再加 pointer-events:none，让它只报信、不抢任何点击。 */
+.offline{position:fixed;top:36px;left:0;right:0;z-index:60;pointer-events:none;
+  padding:8px 14px;background:var(--bad);color:var(--on-accent);font-size:var(--fs-sm);text-align:center}
+/* fixed 横幅高≈36px（8px×2 + 12px×1.65）且不占流，盖住 y=36..72：
+   .sidebar(top:36px, padding-top:18px) 的 .brand 含收起钮，main(padding-top:28px)
+   的标题行正好都在这一带；pointer-events:none 又让它们"看不见却仍可点"。
+   body.offline-on 由 app.js 的 setOffline 挂上，两边各加 36px 把内容推到红条下面。
+   ⚠ 不要改回 sticky：#offline 是 body 首子项，sticky 会在流里占一行把 .titlebar
+   下推，与 .sidebar 的 top:36px 固定定位错开，回到原缺陷。
+   .offline-on main / .offline-on .sidebar 权重高于窄窗口 @media 里的裸选择器，
+   窄窗口下会多留约 8px 空白，仅断线时出现，不会重叠。 */
+.offline-on main{padding-top:calc(28px + 36px)}
+.offline-on .sidebar{padding-top:calc(18px + 36px)}
+.livestart{display:flex;align-items:center;gap:var(--sp-2);margin:2px 0 10px;flex-wrap:wrap}
+.ls-label{font-size:var(--fs-sm);color:var(--muted)}
+.ls-note{font-size:var(--fs-sm);color:var(--muted);line-height:1.5}
+/* 只读数，不是按钮：没有第二个选项可给时用它写出"会怎么录"，
+   所以故意不给 cursor:pointer 也不给 hover（§12 #95 同一口径）。 */
+.ls-mode{font-size:var(--fs-sm);color:var(--ink-2);background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
+.btn.ghost.on{background:var(--sel);color:var(--on-accent);border-color:var(--sel)}
+.btn.ghost.on:hover{filter:brightness(1.06)}
+.ck{display:flex;align-items:center;gap:6px;font-size:var(--fs-md);color:var(--ink-2);cursor:pointer}
+/* 「下载与网络」里的 PO token 是整行开关，不再是一颗漂在长文字前的方块。 */
+.switchrow{display:flex;align-items:center;gap:var(--sp-3);padding:12px 0 10px;margin-top:2px;
+  border-top:1px solid var(--line-2)}
+.switchtext{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+.switchtext b{font-size:var(--fs-md);font-weight:500;color:var(--ink)}
+.switchtext span{font-size:var(--fs-sm);color:var(--muted);line-height:1.45}
+.switch{position:relative;flex:none;width:40px;height:22px;cursor:pointer}
+.switch input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+/* ⚠ 特异性：.panel label（设置表单那条）是 (0,1,1)，压过裸 .switch 的 (0,1,0)，
+   会给开关塞进 margin:12px 0 4px —— 在 align-items:center 的 .switchrow 里
+   滑块整体下移，和左边文字错开。提一级把外边距清零，不改开关材质。 */
+.panel .switch{margin:0}
+/* ⚠ .panel input 与 .switch input 同为 (0,1,1)，后写的那条把这颗隐藏复选框
+   撑成 40px 宽、带 padding/border 的实心输入框，聚焦时 accent 软光环与
+   .track 的焦点环叠成两圈（重影）。下面两条比 :838 那组更高，故与顺序无关。 */
+.panel .switch input{width:1px;height:1px;padding:0;border:0;background:none;box-shadow:none}
+.panel .switch input:focus,.panel .switch input:focus-visible{background:none;border:0;box-shadow:none;outline:none}
+.switch .track{display:block;width:40px;height:22px;border-radius:999px;background:var(--bg-2);
+  border:1px solid var(--line);
+  transition:background var(--dur-1) var(--ease),border-color var(--dur-1) var(--ease)}
+.switch .knob{display:block;width:16px;height:16px;margin:2px;border-radius:50%;background:var(--muted);
+  transition:transform var(--dur-2) var(--ease-out),background var(--dur-1) var(--ease);box-shadow:var(--shadow-s)}
+.switch input:checked + .track{background:var(--sel);border-color:var(--sel)}
+.switch input:checked + .track .knob{transform:translateX(18px);background:var(--on-accent)}
+.switch input:focus-visible + .track{outline:2px solid var(--ink);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+  clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.formats{display:flex;flex-direction:column;gap:1px;background:var(--bg-2);border:1px solid var(--line-2);
+  border-radius:var(--r-m);padding:6px;margin-bottom:var(--sp-3);max-height:230px;overflow:auto}
+.fmt{display:flex;justify-content:space-between;gap:var(--sp-3);font-size:var(--fs-sm);color:var(--ink-2);padding:4px 7px;border-radius:var(--r-xs)}
+/* 格式明细两栏来自 yt-dlp 的 label/detail，长串没有断点时 flex 项的
+   min-width:auto 会把整行撑破 .formats 容器；给两栏可收缩 + 任意处断行。 */
+.fmt span{min-width:0;overflow-wrap:anywhere}
+.fmt:nth-child(odd){background:var(--panel)}
+.actions{display:flex;align-items:center;gap:var(--sp-3)}
+.link{color:var(--accent-2);font-size:var(--fs-md);text-decoration:none}
+/* 悬停转深一档的紫：只加下划线在密集的链接区不够分辨，颜色一起动才跟手。
+   深色主题下 --accent-2 是更亮的紫，方向自动反过来。 */
+.link:hover{color:var(--accent-2);text-decoration:underline}
+/* 解析结果给的不是 http/https 时，"原页面"这颗就不该还能点：压成灰字、
+   收掉指针事件，语义交给 aria-disabled（见 web/app.js 的 safeHref）。 */
+.link[aria-disabled="true"]{color:var(--muted);pointer-events:none}
+.link[aria-disabled="true"]:hover{color:var(--muted);text-decoration:none}
+
+/* ---------- 流水线 ---------- */
+.pipe{display:flex;align-items:center;gap:4px;margin:2px 0 10px;flex-wrap:wrap}
+.step{display:flex;align-items:center;gap:5px;font-size:var(--fs-sm);color:var(--muted);
+  padding:3px 9px;border-radius:var(--r-pill);border:1px solid transparent;white-space:nowrap}
+.step .n{width:13px;height:13px;border-radius:50%;display:grid;place-items:center;font-size:var(--fs-micro);
+  background:var(--bg-2);color:var(--muted)}
+.step.done{color:var(--ink-2)}
+.step.done .n{background:var(--ok-soft);color:var(--ok)}
+.step.now{background:var(--panel);border-color:var(--line);color:var(--ink);box-shadow:var(--shadow-s)}
+.step.now .n{background:var(--ink);color:var(--bg)}
+.step .ms{color:var(--muted);font-variant-numeric:tabular-nums}
+.sep{color:var(--line);font-size:var(--fs-micro)}
+
+/* ---------- 任务卡 ---------- */
+/* 卡片整体收一档：原来队列行与素材行各占满一行还带 15px 内边距，放在
+   1000px 宽的主区里显得笨重。现在与素材库共用同一套紧凑尺寸（缩略图
+   128、内边距 11/13、标题 13–14），两种列表并排看是一个模子的。 */
+/* 玻璃卡：底透一档（--card 浅色 .38 / 深色 .44），透出页面底色与上面那层光晕，
+   再压一层轻模糊。
+   比原来的实色 --panel 轻，卡片一多也不会糊成一片白块。
+   ⚠ 过渡里带上 transform：hover 抬 2px 要有加减速，否则是"跳"上去的。
+   不加入场动画 —— 进度推送只重建变化的那张队列卡，加了就会在每次重挂时闪一次。 */
+.task{background:var(--card);
+  border:1px solid var(--card-line);border-left:3px solid transparent;
+  /* 圆角与库卡统一到 16px（Nonoka 的卡片就是 16）；原来队列卡 12 / 库卡 12 不一致。 */
+  border-radius:var(--r-l);
+  /* 内边距与卡片间距都随视口走：窗口拉宽时松一点、收窄时挤一点，
+     这样同一张卡在 960 和 2560 宽的窗口里都不会显得比例失调。
+     11-01 又整体收了一档（13/15 → 11/13）：他要"更符合界面观感"。 */
+  padding:clamp(7px,.85vw,10px) clamp(9px,1.05vw,12px);
+  margin-bottom:clamp(4px,.55vw,6px);
+  /* --card-hi 是上沿那道高光：玻璃感一半来自通透，一半来自这道亮边 ——
+     少了它，半透明卡片就只是一块发灰的板。 */
+  box-shadow:var(--card-shadow),var(--card-hi);
+  transition:box-shadow var(--dur-2) var(--ease-out),transform var(--dur-2) var(--ease-out),
+             border-color var(--dur-2) var(--ease),background var(--dur-2) var(--ease);
+  /* 队列最多留 400 张卡：离屏的卡不参与布局与绘制（Chromium 的 content-visibility）。
+     contain-intrinsic-size 给一个近似高度，滚动条才不会因为高度未知来回跳。 */
+  content-visibility:auto;contain-intrinsic-size:auto 96px}
+/* 悬停：抬一层 + 外面套一圈强调色柔光环 + 边框转强调色（照 Nonoka 的 .media-card:hover）。
+   边框只改颜色不改宽度，卡片尺寸不动 ⇒ 里面的按钮位置不动。 */
+.task:hover{border-color:var(--card-line-hover);
+  box-shadow:var(--card-shadow-hover),var(--card-ring),var(--card-hi);transform:translateY(-2px)}
+/* 左侧 3px 状态条：队列滚起来时靠色条找"哪条在跑"，不必逐张读文字。
+   用 :has() 从内层的 .status 反推卡片状态 —— app.js 一行都不用改。 */
+.task:has(.status.running){border-left-color:var(--accent)}
+.task:has(.status.finished){border-left-color:var(--ok)}
+.task:has(.status.need_attention){border-left-color:var(--warn)}
+.task:has(.status.error){border-left-color:var(--bad)}
+.taskhead{display:flex;align-items:center;gap:var(--sp-3)}
+.taskhead .t{font-size:var(--fs-md);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.status{margin-left:auto;font-size:var(--fs-xs);padding:2px 9px;border-radius:var(--r-pill);flex:none;
+  background:var(--bg-2);color:var(--ink-2)}
+.status.running{background:var(--accent-soft);color:var(--accent)}
+.status.finished{background:var(--ok-soft);color:var(--ok)}
+.status.error{background:var(--bad-soft);color:var(--bad)}
+/* 需处理：素材已保住、只差一个决定。用警示黄而不是错误红 —— 红色只留给真损失。 */
+.status.need_attention{background:var(--warn-soft);color:var(--warn)}
+.via{font-size:var(--fs-micro);color:var(--warn);background:var(--warn-soft);padding:2px 7px;border-radius:var(--r-pill)}
+.bar{height:5px;border-radius:var(--r-pill);background:var(--bg-2);margin:8px 0 6px;overflow:hidden}
+/* 进度条填充：浅色走墨黑（与「主操作是墨黑」一致）；深色下 --ink 是近白，
+   满格时就是一条刺眼的白杠，所以深色改用强调紫 —— 紫在深底上清楚又不抢。 */
+.bar i{display:block;height:100%;border-radius:var(--r-pill);background:var(--bar-green);
+  transition:width var(--dur-2) var(--ease)}
+/* 进度条统一一种绿（用户 11-22 点名 #77DD77：深色原值，浅色同色相深一档，
+   因为淡紫轨道上原值明度几乎与轨道持平会隐身）。任务状态不再上条：
+   语义由状态胶囊 + 卡片左色条承载，条只表进度。 */
+.bar.indet i{width:28%;background:var(--bar-green);animation:slide 1.5s ease-in-out infinite}
+@keyframes slide{0%{transform:translateX(-110%)}100%{transform:translateX(380%)}}
+/* 录制中的字节数与已录时长每秒都在换数字，字形宽度不一就会整行左右抖。
+   body 上那句 font-feature-settings:"tnum" 1 实测是生效的（本机第一段命中字体
+   是 Segoe UI Variable Text，默认比例数字：8 个 8 比 8 个 1 宽 22.4px/14px），
+   但它靠继承撑着 —— 谁在下面重写 font: 简写或字体相关属性就可能把它摘掉。
+   这几处是真正会跳字的，就近各写一遍 font-variant-numeric（规范推荐写法，
+   浏览器映射到同一个 tnum 特性），不再依赖继承链。 */
+.tmeta{display:flex;gap:var(--sp-3);font-size:var(--fs-sm);color:var(--muted);flex-wrap:wrap;
+  font-variant-numeric:tabular-nums}
+.tmeta b{color:var(--ink);font-weight:550}
+/* 错误块两层：整块都涂红会把 yt-dlp 的长原文连同处置一起糊成一团红。
+   竖线定边界 + 结论用红 + 处置压深，三层一眼分得开，也不动全站配色。
+   对比度按公式实算：结论行 浅 5.22 / 深 4.55，处置行 浅 6.80 / 深 6.81，均达 AA。 */
+.errline{margin-top:8px;background:var(--bad-soft);border-left:2px solid var(--bad);
+  padding:9px 11px;border-radius:var(--r-s);font-size:var(--fs-sm);line-height:1.55;
+  overflow-wrap:anywhere}
+.errline .why{color:var(--bad)}
+.errline .fix{margin-top:4px;color:var(--ink-2)}
+.errline .fix b{color:var(--ink);font-weight:550}
+/* 长路径单行省略，点击再展开 —— anywhere 会在「web-」「1-1.」这种
+   位置断开，看起来像两个文件。
+   路径文本单独一层省略、按钮组固定行尾：以前按钮排在文本流里，
+   路径一长就被 overflow 裁掉，复制入口直接消失。 */
+.dest,.libpath{display:flex;align-items:center;gap:var(--sp-2);cursor:pointer}
+.dest{font-size:var(--fs-xs);color:var(--ink-2);margin-top:6px}
+.dest-text,.libpath .libpath-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dest .pathbtns,.libpath .pathbtns{margin-left:auto;flex:none}
+.dest.open .dest-text,.libpath.open .libpath-text{white-space:pre-wrap;overflow:visible}
+.log{margin-top:8px;background:var(--bg-2);border:1px solid var(--line-2);border-radius:var(--r-s);
+  padding:8px 10px;font-size:var(--fs-xs);line-height:1.55;color:var(--ink-2);white-space:pre-wrap;
+  max-height:190px;overflow:auto}
+/* 日志面板：卡片上只留一颗开关，导出/复制收在展开之后的一行里。 */
+.logbox{margin-top:8px}
+.logbox .log{margin-top:0}
+.logbar{display:flex;gap:var(--sp-2);margin-bottom:6px}
+/* ---------- 素材库 ---------- */
+/* 折叠卡：一场直播收成一张卡（p1–p6 · 共 3 小时 12 分 · 1.4 GB），展开才是每一片。
+   分类筛选沿用语言按钮那颗胶囊的样子，不再另造一套视觉。 */
+.libfilter{margin:0 0 10px}
+.libparts{margin-top:8px;display:flex;flex-direction:column;gap:5px}
+.libpart{display:flex;align-items:center;gap:9px;font-size:var(--fs-sm);color:var(--ink-2)}
+.libpart .lp-no{flex:none;min-width:32px;font-weight:600;color:var(--ink)}
+.libpart .lp-meta{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.miss{color:var(--bad)}
+.copy{font-size:var(--fs-sm);color:var(--accent-2);cursor:pointer;background:none;border:0;padding:0;
+  transition:color var(--dur-1) var(--ease)}
+.copy:hover{color:var(--accent-2);text-decoration:underline}
+
+/* ---------- 设置 ---------- */
+/* 设置项越加越多，一屏翻不到底。折叠卡把每一组收成一行的高度，
+   需要哪一节就开哪一节，其余保持安静。原生 details：不需要脚本，
+   键盘与读屏也能用。 */
+.setcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-l);
+  box-shadow:var(--card-shadow),var(--card-hi);overflow:hidden;margin-top:var(--sp-4)}
+.setcard+.setcard{margin-top:var(--sp-3)}
+/* 设置卡标题行同样要能换行：说明文字（.sc-d）是 flex:1，窗口一窄它会把
+   行尾的按钮（如「重新自检」）挤成一条 —— 表现就是"缩小之后按钮不见了"。
+   给 .sc-d 一个 basis，挤不下时按钮自己掉到下一行。 */
+.sc-head{display:flex;align-items:baseline;gap:var(--sp-3);padding:12px 16px;flex-wrap:wrap;
+  cursor:pointer;list-style:none;user-select:none;transition:background var(--dur-1) var(--ease)}
+.sc-head::-webkit-details-marker{display:none}
+.sc-head:hover{background:var(--raise)}
+.sc-head:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+/* .setcard 的 overflow:hidden 会裁掉 :where(...) 全局焦点环那圈 4px 外发光。
+   summary 已用 outline-offset:-2px 把实线环收进卡内，只剩这圈外发光在边界
+   被切成半圈 —— 干脆收掉它、保留内缩实线环；卡内按钮/输入框离边至少 16px，
+   它们自己的外圈够得着，不必动卡片的 overflow（那会改掉卡片材质）。 */
+.setcard>.sc-head:focus-visible{box-shadow:none}
+.sc-caret{flex:none;align-self:center;width:0;height:0;
+  border-left:5px solid var(--ink-2);
+  border-top:4px solid transparent;border-bottom:4px solid transparent;
+  transition:transform var(--dur-2) var(--ease-out)}
+.setcard[open]>.sc-head .sc-caret{transform:rotate(90deg)}
+.sc-t{font-size:var(--fs-md);font-weight:650;color:var(--ink);flex:none}
+.sc-d{font-size:var(--fs-sm);color:var(--muted);flex:1 1 200px;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-body{padding:0 16px 14px;border-top:1px solid var(--line)}
+/* 边框和内边距由外层卡片出，里层的 panel 再画一遍就成了双线套娃。 */
+.sc-body>.panel{background:none;border:0;box-shadow:none;padding:0;margin:0}
+/* 行动按钮跟标题同行：它原本独占一行，展开后第一件事先看到空白加一颗按钮。
+   放在 summary 里要靠 align-self 修正 —— 父级是 baseline 对齐，按钮的基线
+   和文字基线不是一回事。 */
+.sc-act{flex:none;align-self:center;display:inline-flex;gap:var(--sp-2);margin-left:auto}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-l);
+  padding:clamp(11px,1.4vw,16px) clamp(12px,1.6vw,18px);
+  box-shadow:var(--shadow-s);margin-bottom:var(--sp-3)}
+.checks{display:flex;flex-direction:column;gap:6px}
+.check{display:flex;gap:var(--sp-3);align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line-2)}
+.check:last-child{border:0}
+/* 自检项的状态：色点旁边跟两个字（就绪 / 待处理 / 缺失）。颜色只做加强，
+   不做唯一通道（走查 P2-2）。min-width 让各行标签仍对齐在同一列。 */
+.check .st{display:inline-flex;align-items:center;gap:6px;flex:none;min-width:52px;
+  font-size:var(--fs-xs);line-height:1.5;color:var(--muted)}
+.check .nm{font-size:var(--fs-md);font-weight:550;min-width:104px}
+.check .dt{font-size:var(--fs-sm);color:var(--ink-2)}
+.check .hint{font-size:var(--fs-sm);color:var(--warn);margin-top:2px}
+.check .ver{margin-left:auto;font-size:var(--fs-xs);color:var(--muted);flex:none;font-variant-numeric:tabular-nums}
+/* 中间那格是 app.js renderSettings 造的匿名 div（放 detail / 处置提示），是 flex
+   项且 min-width 默认 auto。envcheck.checkDisk 的「数的是：D:\...」这类无断点
+   Windows 路径会把它撑开、把行尾版本号挤出卡片（.setcard 有 overflow:hidden）。
+   与 .switchtext / .cr-main 同一口径：可收缩 + 任意处断行。 */
+.check>div{min-width:0;overflow-wrap:anywhere}
+.panel label{display:block;font-size:var(--fs-sm);color:var(--muted);margin:12px 0 4px}
+.panel input,.panel select{width:100%;background:var(--field);border:1px solid var(--field-line);color:var(--ink);
+  padding:8px 10px;border-radius:var(--r-s);font-size:var(--fs-md);outline:none;
+  transition:border-color var(--dur-1) var(--ease),background var(--dur-1) var(--ease),
+             box-shadow var(--dur-1) var(--ease)}
+.panel input:focus,.panel select:focus{border-color:var(--accent);background:var(--panel);
+  box-shadow:0 0 0 3px var(--accent-soft)}
+/* 高级设置那两颗 readonly disabled 的只读框：.panel input 显式写了 color/background，
+   浏览器默认的 disabled 灰化被盖掉，看着像能改。压一档透明度表明不可编辑
+   （.panel input.cbx:disabled 权重更高，仍用自己的 .4，不受影响）。 */
+.panel input:disabled{opacity:.6;cursor:not-allowed}
+.dirrow{display:flex;gap:var(--sp-2);align-items:flex-end;flex-wrap:wrap}
+.dirrow label{flex:1 1 240px;margin:0;min-width:0}
+.cookiecard{padding:16px}
+.sites{display:flex;gap:var(--sp-2);flex-wrap:wrap;margin-bottom:var(--sp-4)}
+.sitechip{display:inline-flex;align-items:center;gap:7px;font-size:var(--fs-sm);padding:5px 11px 5px 9px;
+  border-radius:var(--r-pill);background:var(--bg-2);border:1px solid var(--line-2);color:var(--muted);
+  transition:background var(--dur-1) var(--ease),border-color var(--dur-1) var(--ease),
+             color var(--dur-1) var(--ease),box-shadow var(--dur-1) var(--ease)}
+.sitechip b{font-weight:550;color:var(--muted)}
+.sitechip span{font-size:var(--fs-xs);font-variant-numeric:tabular-nums}
+.sitechip.on{background:var(--panel);border-color:var(--line);color:var(--ink-2);box-shadow:var(--shadow-s)}
+.sitechip.on b{color:var(--ink)}
+.sitechip em.live{font-style:normal;font-size:var(--fs-micro);line-height:1;padding:2px 6px;border-radius:var(--r-xs);
+  font-weight:600;white-space:nowrap}
+/* 能力分级用颜色区分：dvr = 可回溯（完整能力，绿）；only = 仅当前时刻（有保留，琥珀）。
+   用红会把「能用但有条件」误报成「不能用」。 */
+.sitechip em.live-dvr{background:var(--ok-soft);color:var(--ok);border:1px solid var(--ok)}
+.sitechip em.live-only{background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn)}
+.scops{display:inline-flex;align-items:center;gap:5px;margin-left:3px;padding-left:7px;
+  border-left:1px solid var(--line-2)}
+.dropzone{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;
+  padding:26px 18px 24px;border:1.5px dashed var(--line);border-radius:var(--r-m);
+  background:var(--panel-2);cursor:pointer;outline:none;
+  transition:border-color var(--dur-1) var(--ease),background var(--dur-1) var(--ease),transform var(--dur-1) var(--ease),box-shadow var(--dur-1) var(--ease)}
+.dropzone:hover{border-color:var(--ink-2)}
+.dropzone:focus-visible{border-color:var(--ink);box-shadow:0 0 0 3px var(--bg-2)}
+.dropzone.over{border-color:var(--accent);background:var(--accent-soft);transform:scale(1.004)}
+.dz-ico{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;
+  background:var(--panel);border:1px solid var(--line);color:var(--ink-2);
+  font-size:var(--fs-xl);line-height:1;box-shadow:var(--shadow-s);
+  transition:background var(--dur-1) var(--ease),border-color var(--dur-1) var(--ease),
+             color var(--dur-1) var(--ease)}
+.dropzone.over .dz-ico{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.dz-main{font-size:var(--fs-md);color:var(--ink)}
+.dz-link{color:var(--accent);text-decoration:underline;text-underline-offset:3px;
+  transition:color var(--dur-1) var(--ease)}
+.dz-link:hover{color:var(--accent-2)}
+.dz-sub{font-size:var(--fs-sm);color:var(--muted)}
+.dz-note{font-size:var(--fs-sm);min-height:18px;margin-top:9px;color:var(--muted);overflow-wrap:anywhere}
+.dz-note.ok{color:var(--ok)}
+.dz-note.bad{color:var(--bad)}
+/* 扩展安装引导：先说明「不能静默装」这个前提，再给最短路径，
+   免得用户以为按钮没反应。 */
+.extcard{margin-top:var(--sp-3);padding:12px 13px;border-radius:var(--r-m);
+  background:var(--bg-2);border:1px solid var(--line-2)}
+.ec-head{display:flex;align-items:baseline;gap:var(--sp-2);flex-wrap:wrap}
+.ec-sub{font-size:var(--fs-sm);color:var(--muted)}
+.ec-note{margin-top:7px;font-size:var(--fs-sm);line-height:1.65;color:var(--muted)}
+.ec-browsers{display:flex;flex-direction:column;gap:6px;margin-top:var(--sp-3)}
+.bcard{display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap;
+  padding:7px 10px;border-radius:var(--r-s);
+  background:var(--panel);border:1px solid var(--line)}
+.bname{font-size:var(--fs-md);font-weight:550;color:var(--ink);min-width:88px}
+.bpath{font-size:var(--fs-xs);color:var(--muted);font-family:var(--font-mono,ui-monospace),monospace;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:120px}
+.bops{display:inline-flex;gap:6px;flex:none;margin-left:auto}
+.ec-empty{margin-top:9px;font-size:var(--fs-sm);color:var(--muted)}
+.ec-foot{display:flex;gap:var(--sp-2);flex-wrap:wrap;margin-top:var(--sp-3);padding-top:10px;
+  border-top:1px solid var(--line-2)}
+.cookie-foot{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap;margin-top:var(--sp-3);padding-top:12px;
+  border-top:1px solid var(--line-2);font-size:var(--fs-sm);color:var(--muted)}
+.bye{max-width:520px;margin:16vh auto;text-align:center;color:var(--ink-2)}
+.bye h2{font-size:var(--fs-2xl);margin:0 0 8px}
+.bye p{font-size:var(--fs-md);color:var(--muted)}
+/* 设置页的保存条：常驻底部、滚动时吸附。它原来长在「下载与保存」那张卡里，
+   而五张卡默认全收起 —— 选了目录、改了代理，根本没有一处能提交（11-03 他报的
+   "选了目录、下次打开还是 D:\素材" 就是这么来的）。 */
+/* 设置页的自动保存状态条：常驻底部，滚动吸附。只显示状态，没有可点的东西。 */
+.setfoot{position:sticky;bottom:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:8px 14px;margin-top:var(--sp-4);
+  background:var(--card);border:1px solid var(--card-line);border-radius:var(--r-l);
+  box-shadow:var(--shadow-m),var(--card-hi);font-size:var(--fs-sm);color:var(--muted)}
+.autosave{display:inline-flex;align-items:center;gap:8px;transition:color var(--dur-1) var(--ease)}
+.autosave::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.35;flex:none;
+  transition:opacity var(--dur-1) var(--ease)}
+.autosave.idle::before{opacity:.35}
+.autosave.pending{color:var(--warn)}
+.autosave.pending::before{opacity:.85}
+.autosave.saving{color:var(--accent)}
+.autosave.saving::before{opacity:1;animation:savePulse 1s var(--ease) infinite}
+.autosave.ok{color:var(--ok)}
+.autosave.ok::before{opacity:1}
+.autosave.bad{color:var(--bad)}
+.autosave.bad::before{opacity:1}
+@keyframes savePulse{50%{transform:scale(1.7);opacity:.35}}
+@media (prefers-reduced-motion:reduce){.autosave.saving::before{animation:none}}
+.foot{font-size:var(--fs-sm);color:var(--muted);margin-top:var(--sp-4)}
+/* 项目根/产物目录是绝对路径：code 默认不断行，长路径会把整页横向撑开。 */
+.foot code{background:var(--bg-2);padding:1px 5px;border-radius:var(--r-xs);font-size:var(--fs-xs);
+  border:1px solid var(--line-2);overflow-wrap:anywhere}
+/* 失败卡：与页面同材质（卡底+细边+阴影），红只走左侧 3px 条——错误语义
+     不丢，但不再是甩在页脸上的大色块（用户 11-22：提示/日志/警告要融入，
+     不要生硬突兀）。结论行用墨色，处置行弱化，原始报错收进折叠。 */
+.failbox{margin-top:var(--sp-4);background:var(--card);border:1px solid var(--card-line);
+  border-left:3px solid var(--bad);border-radius:var(--r-l);padding:12px 16px;
+  box-shadow:var(--card-shadow),var(--card-hi)}
+.failbox h3{margin:0;font-size:var(--fs-md);font-weight:600;color:var(--ink)}
+.failbox .advice{font-size:var(--fs-sm);color:var(--muted);margin:5px 0 0}
+.failbox pre{margin:8px 0 0;font-size:var(--fs-xs);color:var(--muted);white-space:pre-wrap;background:var(--panel-2);
+  border:1px solid var(--line-2);border-radius:var(--r-s);padding:9px;max-height:150px;overflow:auto}
+/* 图片已经在下面铺开时，报错卡退成一行标题：原因要留着，但不该再占半屏。 */
+.failbox.compact{margin-bottom:0;padding:9px 13px}
+.failbox.compact h3{margin:0;font-size:var(--fs-md)}
+.failbox.compact .advice,.failbox.compact pre{display:none}
+/* 已有图片铺开时失败卡退成一行：compact 形态连左条也收细，别抢图的戏。 */
+.failbox.compact{border-left-width:2px}
+/* 取不到视频（图文链接、没在播的直播间）走这张卡：底色取强调紫不取红。
+   红色留给登录态失效、地区限制这类真需要人动手的情况，否则红会贬值。
+   原始报错折进 details，界面清爽但排障时还在。 */
+/* 提示卡：与失败卡同构（卡底+左紫条），图文链接/没在播的直播间这类
+   「寻常结果」用紫条表态，正文墨色——同一版面语言，不贴色块。 */
+.noticebox{margin-top:var(--sp-4);background:var(--card);border:1px solid var(--card-line);
+  border-left:3px solid var(--accent);border-radius:var(--r-l);padding:12px 16px;
+  box-shadow:var(--card-shadow),var(--card-hi)}
+.noticebox .notice-line{margin:0;font-size:var(--fs-md);font-weight:600;color:var(--ink)}
+.noticebox .advice{font-size:var(--fs-sm);color:var(--muted);margin:2px 0 0}
+.noticebox details{margin-top:8px}
+.noticebox summary{font-size:var(--fs-xs);color:var(--muted);cursor:pointer}
+.noticebox pre{margin:6px 0 0;font-size:var(--fs-xs);color:var(--muted);white-space:pre-wrap;background:var(--panel-2);
+  border:1px solid var(--line-2);border-radius:var(--r-s);padding:9px;max-height:150px;overflow:auto}
+.noticebox.compact{margin-bottom:0;padding:9px 13px}
+.noticebox.compact .advice,.noticebox.compact details{display:none}
+.noticebox.compact .notice-line{margin:0}
+.busy{margin-top:var(--sp-4);display:flex;align-items:center;gap:var(--sp-3);color:var(--muted);font-size:var(--fs-md)}
+.spin{width:14px;height:14px;border:1.5px solid var(--line);border-top-color:var(--accent);border-radius:50%;
+  animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.toast{background:var(--glass);color:var(--ink);
+  backdrop-filter:blur(18px) saturate(1.7);border:1px solid var(--glass-line);border-radius:var(--r-m);
+  padding:10px 14px;font-size:var(--fs-md);box-shadow:var(--shadow-l);animation:in var(--dur-2) var(--ease);
+  max-width:100%;pointer-events:auto}
+/* 通知层交给 #toaster 排成一列。以前每条气泡各自钉死在右下角同一点上，
+   第二条会把第一条整块盖住，确认条也常被路过的气泡挡住 —— 现在越新越靠下，
+   互相不遮。容器本身不吃点击，只有里面的卡片接得到鼠标。 */
+#toaster{position:fixed;right:18px;bottom:18px;z-index:60;display:flex;
+  flex-direction:column;align-items:flex-end;gap:var(--sp-2);
+  max-width:calc(100vw - 36px);pointer-events:none}
+/* 成功 / 警告 / 失败靠左侧一颗 6px 色点区分。之前 toast(msg,"ok") 传了
+   类型却没有对应样式，成功与失败长得一模一样。不改玻璃底，保持浮层克制。 */
+.toast.ok,.toast.warn,.toast.bad{display:flex;align-items:center;gap:var(--sp-2)}
+.toast.ok::before,.toast.warn::before,.toast.bad::before{
+  content:"";flex:none;width:6px;height:6px;border-radius:50%}
+.toast.ok::before{background:var(--ok)}
+.toast.warn::before{background:var(--warn)}
+.toast.bad::before{background:var(--bad)}
+
+
+/* ---------- 取材页引导卡 ----------
+   参照 Nonoka 的空状态组织：图标 → 一句话结论 → 这件事怎么走 → 一个明确的
+   下一步。它不是"占位"，是这条路径的起点，所以留白给足、结论字号提上来、
+   正文限宽到 44ch（长行读着累），最后一颗按钮就是入口。 */
+.welcome{margin-top:var(--sp-6);padding:34px 26px 28px;text-align:center;
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--r-l);
+  box-shadow:var(--card-shadow),var(--card-hi)}
+/* —— 外层容器统一成玻璃（11-02 他点的方案 1）———————————————————————————
+   外层 = 设置页那 5 组折叠卡 .setcard、取材页的 .grabber 粘贴框 / .preview 结果卡 /
+   .welcome 空态卡、队列页那块独立 .panel；里面的输入框 / 下拉 / 勾选保持实心，
+   层次是"卡片上放实心控件"，与队列的任务卡同一个语言。
+   一条规则盖住所有外层材质，不各自抄一遍（11-04 起这里不再有 backdrop-filter ——
+   卡片是实底，那条声明留着只是空转）。
+   ⚠ 位置有讲究：必须排在上面这五个类**各自定义之后**（.welcome 在 649 行，是最后一个），
+   同级选择器靠后者胜出 —— 放在 .panel 后面时 .welcome 实测还是实心白（11-02 抓到）。 */
+.grabber,.preview,.welcome,.setcard,.panel{background:var(--card);border-color:var(--card-line)}
+.panel{box-shadow:var(--shadow-s),var(--card-hi)}
+.grabber,.preview{box-shadow:var(--shadow-m),var(--card-hi)}
+/* 折叠卡**里面**那层 .panel 不再自己画一张卡：外层已经有底，里面再画一块实心白
+   就成了"一圈淡紫中间一块白"那种突兀（11-02 他指的正是这个）。现在只留内边距与
+   间距，视觉并入外层那一张；两张连着时中间给一道发丝线，免得糊成一段。
+   （11-04 起这里不再写 backdrop-filter:none —— 外层那条组规则本来就没有模糊了。） */
+.setcard .panel{background:transparent;border:0;box-shadow:none}
+.setcard .panel+.panel{border-top:1px solid var(--line-2);border-radius:0;margin-top:0;padding-top:14px}
+/* ———————————————————————————————————————————————————————————————— */
+.w-ico{width:52px;height:52px;margin:0 auto 14px;border-radius:50%;
+  display:grid;place-items:center;font-size:22px;color:var(--accent);
+  background:var(--accent-soft);border:1px solid transparent}
+.welcome h3{margin:0 0 8px;font-size:var(--fs-2xl);font-weight:600;letter-spacing:-.015em;text-wrap:balance}
+.welcome p{margin:0 auto 18px;max-width:44ch;font-size:var(--fs-md);color:var(--muted);line-height:1.7}
+.w-sites{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin-bottom:var(--sp-4)}
+.wchip{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-sm);
+  padding:4px 10px;border-radius:var(--r-pill);
+  background:var(--bg-2);border:1px solid var(--line-2);color:var(--ink-2)}
+.w-actions{display:flex;gap:var(--sp-2);justify-content:center}
+
+/* ---------- 批量入队 ---------- */
+.batch{margin-bottom:var(--sp-3)}
+.b-head{display:flex;align-items:baseline;gap:var(--sp-3);margin-bottom:var(--sp-2);flex-wrap:wrap}
+.b-head b{font-size:var(--fs-md);font-weight:600}
+.b-head .hint{margin:0;flex:1}
+.b-foot{display:flex;align-items:center;gap:var(--sp-3);margin-top:var(--sp-3);flex-wrap:wrap}
+.b-foot .hint{margin:0;flex:1}
+#batchText{width:100%;background:var(--bg-2);border:1px solid var(--line);color:var(--ink);
+  padding:9px 11px;border-radius:var(--r-s);font-size:var(--fs-sm);line-height:1.6;
+  resize:vertical;outline:none;
+  transition:border-color var(--dur-1) var(--ease),background var(--dur-1) var(--ease),
+             box-shadow var(--dur-1) var(--ease)}
+#batchText:focus{border-color:var(--ink);background:var(--panel);
+  box-shadow:0 0 0 3px var(--bg-2)}
+/* 显式焦点环：:where(...) 那条全局环（171-173）的权重低于这些组件选择器，
+   它们各自写了 outline:none，Tab 到输入框时 2px 实线环会被盖掉。按全局环的
+   原值补一条权重更高的 :focus-visible；输入框自己的 border-radius 不动。 */
+.grabber input:focus-visible,
+.panel input:focus-visible,
+.panel select:focus-visible,
+#batchText:focus-visible{
+  outline:2px solid var(--ink);outline-offset:2px;
+  box-shadow:0 0 0 4px var(--bg)}
+
+/* ---------- 任务卡按钮组 ---------- */
+.taskacts{display:flex;align-items:center;gap:6px;margin-top:9px;flex-wrap:wrap}
+.taskacts .btn{padding:5px 11px}
+.taskacts .btn.danger{color:var(--bad)}
+.taskacts .btn.danger:hover{background:var(--bad-soft);border-color:var(--bad)}
+/* 复制路径 / 打开文件夹这两颗永远不能被挤掉：路径文本自己省略（flex:1 +
+   ellipsis），按钮固定在行尾。之前它们排在文本流里，路径一长就被连着
+   省略号一起吃掉，复制入口直接消失。 */
+.pathbtns{display:inline-flex;gap:var(--sp-2);margin-left:8px;flex:none}
+.pathbtns .copy{padding:0}
+
+/* ---------- 设置：分组与两列 ---------- */
+/* auto-fit 而不是写死两列：设置页在宽窗口下是两列，窗口一收窄就自己退成一列，
+   不必等 840px 那个断点 —— 那在区间内会出现"两列挤成两窄条"的尴尬宽度。 */
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 var(--sp-4)}
+/* .sidecar 家族规则已随设置页边车删除整体退役（11-22 用户裁定，11-24 回归审查 L3 清尾）。 */
+
+.langchips{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+.langchip{padding:5px 11px;border-radius:var(--r-pill);cursor:pointer;
+  font-size:var(--fs-sm);font-weight:500;line-height:1.4;color:var(--muted);
+  border:1px solid var(--line-2);background:var(--bg-2);
+  transition:background var(--dur-1) var(--ease),border-color var(--dur-1) var(--ease),color var(--dur-1) var(--ease)}
+.langchip:hover{border-color:var(--line);color:var(--ink-2)}
+.langchip.on{background:var(--sel);border-color:var(--sel);color:var(--on-accent)}
+
+
+
+.libops{margin-top:4px;display:flex;gap:var(--sp-3);flex-wrap:wrap}
+.libops .copy.danger{color:var(--bad)}
+.libops .copy.danger:hover{text-decoration:underline}
+
+/* ---------- 队列拖拽排序 ---------- */
+.task.draggable{cursor:grab}
+.task.dragging{opacity:.45}
+/* 排队卡片上的拖拽把手：没有它，"能拖"这件事在界面上等于不存在（10-30 用户反馈）。 */
+.grip{display:inline-block;font-size:var(--fs-sm);color:var(--ink-2);background:var(--panel-2);
+  border:1px solid var(--line);border-radius:var(--r-pill);padding:1px 8px;margin:0 0 6px;cursor:grab}
+.task.drop-target{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+
+/* ---------- 分段滑动选择器（退出行为用） ----------
+   滑块是独立的一层 <i>，靠 --i 平移；选项等宽（flex:1），所以位移刚好是
+   自身宽度的整数倍，不必用 JS 量像素。选中态只改文字颜色 —— 滑块的位移
+   本身已经是最大的状态提示了，再给选中项上底色就是两套语言。 */
+.segrow{display:flex;align-items:center;gap:var(--sp-4);padding:11px 0;flex-wrap:wrap}
+.segtext{min-width:0;flex:1 1 220px}
+.segtext b{display:block;font-size:var(--fs-md);font-weight:500;color:var(--ink)}
+.segtext span{display:block;margin-top:3px;font-size:var(--fs-xs);line-height:1.55;color:var(--muted)}
+.seg{position:relative;flex:none;display:inline-flex;padding:3px;background:var(--bg-2);
+  border:1px solid var(--line-2);border-radius:var(--r-pill)}
+/* min-width 不能省：flex:1 的 basis 是 0，但 flex 项默认 min-width:auto（最小
+   内容宽度），于是「直接退出」四个字会比「每次问」三个字宽 —— 三格不等宽，
+   而滑块是按 (100%-6px)/3 算的，格与滑块就错开了。给一个统一的下限，三格
+   都取同一个值，滑块才对得齐。 */
+.seg-opt{flex:1;min-width:76px;text-align:center;position:relative;z-index:1;
+  border:0;background:transparent;color:var(--muted);
+  padding:5px 10px;border-radius:var(--r-pill);font-size:var(--fs-sm);cursor:pointer;
+  white-space:nowrap;transition:color var(--dur-2) var(--ease)}
+.seg-opt:hover{color:var(--ink-2)}
+.seg-opt.on{color:var(--ink);font-weight:500}
+.seg-opt:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.seg-thumb{position:absolute;top:3px;left:3px;height:calc(100% - 6px);
+  width:calc((100% - 6px) / 3);border-radius:var(--r-pill);background:var(--panel);
+  box-shadow:var(--shadow-s);pointer-events:none;
+  transform:translateX(calc(var(--i, 0) * 100%));
+  transition:transform var(--dur-2) var(--ease-out)}
+
+/* ---------- 残留清理 / 浏览器进程 ---------- */
+/* ---------- 清理与残留（三处各自成区） ----------
+   清理是破坏性操作，这一块的视觉有三个任务：
+   ① 让人先看清「要删的到底是什么」—— 所以条目拆成主名一行、副信息一行，
+      而不是把名字和元信息挤在同一行里互相抢空间；
+   ② 选中态要**整行**表态，不能只有一个小方框在动（勾了哪几条看不出来）；
+   ③ 没扫 / 扫空 / 扫失败三种状态都得体面，不能都塌成一句贴边灰字。 */
+.cleansec{margin-bottom:var(--sp-3)}
+/* 标题行只放「勾选框 + 名称」和右侧汇总；说明文字另起一行。
+   三者挤在一行时，一换行就会出现"勾选框跑到说明文字旁边"的错觉，
+   分不清勾的是整组还是某一句说明 —— 破坏性操作，这个歧义不能留。 */
+.cs-head{display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap;margin-bottom:2px}
+/* 整段勾选的两处（缓存、窗口）：label 把方框和标题一起包住，所以点击区是整条
+   标题，不是那颗 16px 小方框。
+   ⚠ 方框只在「真有东西可清」时才出现 —— app.js 的 setSectionPick 直接把 input
+   藏掉。禁着的复选框摆成"能点"的样子就是假承诺，而 11-02 报的「选择选不上」
+   正是这个：扫出 0 字节时框还在，只是永远点不动，也没人说为什么。 */
+.cs-title{display:inline-flex;align-items:center;gap:9px;flex:none;padding:3px 0}
+/* ⚠ 与 .panel .cleanrow 同一个坑：设置页那条 .panel label 是 (0,1,1)，压过裸
+   .cs-title 的 (0,1,0) —— 标题被改成 display:block 并多出 margin:12px 0 4px，
+   .cs-head 那一行里勾选框、标题、右侧汇总就错位。提一级还原形制。 */
+.panel .cs-title{display:inline-flex;margin:0}
+.cs-title:has(.cbx:not(:disabled)){cursor:pointer}
+.cs-title b{font-size:var(--fs-md);font-weight:600;color:var(--ink)}
+
+/* 自己画的复选框。系统那一颗在这套界面上边框几乎看不见，而且勾选前后只有填充
+   色在变（违反「别只靠颜色区分状态」）。现在：18px 方框 + 白色对勾 + 选中加粗
+   描边；变化只走 background/border，不缩放不位移，所以不会把整行挤动。
+   ⚠ 选择器必须带 `.panel input.` 两级：这一整片卡片在 .panel 里，而上面那条
+   `.panel input{width:100%;…}` 是 (0,1,1)，单写 `.cbx` 只有 (0,1,0) 压不住 ——
+   11-02 实测方框被拉成整行 886px 宽、圆角也跟着变成输入框的 8px。
+   焦点环不用再写 —— 上面那条 :where(... input ...) 已经覆盖，appearance:none
+   只是换掉外观，不改它是个真 input、能键盘走到这件事。 */
+.panel input.cbx{appearance:none;-webkit-appearance:none;width:18px;height:18px;flex:none;margin:0;
+  border:1.5px solid var(--card-line);border-radius:var(--r-xs);background:var(--raise);
+  display:inline-grid;place-content:center;transition:background 180ms,border-color 180ms}
+.panel input.cbx:focus{background:var(--raise);border-color:var(--card-line)}
+/* 勾选态也是"玻璃"不是实心紫块：soft 紫叠在类透明卡材质上，对勾用 accent-2
+   （白天深紫 / 夜色亮紫，都压得住各自的底），不再是 solid accent + 白勾。 */
+.panel input.cbx:checked,.panel input.cbx:checked:focus{
+  background:linear-gradient(var(--sel-soft),var(--sel-soft)),var(--raise);
+  border-color:var(--accent)}
+.panel input.cbx:checked::after{content:"";width:9px;height:4px;border:2px solid var(--accent-2);
+  border-top:0;border-right:0;transform:rotate(-45deg) translate(0,-1px)}
+.panel input.cbx:disabled{opacity:.4;cursor:not-allowed}
+.panel input.cbx[hidden]{display:none}
+
+.cs-note{margin:0 0 5px;font-size:var(--fs-xs);color:var(--muted);line-height:1.5}
+.cs-sum{flex:none;margin-left:auto;font-size:var(--fs-xs);color:var(--ink-2);
+  font-variant-numeric:tabular-nums}
+/* 没东西可勾的那一段：右边那一栏是原因而不是数字，压一档灰，别和「N 项 · 大小」
+   那种数据长得一样。 */
+.cleansec.nada .cs-sum{color:var(--muted)}
+/* 整段勾选的两组（缓存、窗口）：选中时容器也表态，不然只有一个小方框在变，
+   看不出"这一整段都选了"。表态材质与选中行同一份：紫调软底叠类透明卡 + 细紫环
+   （11-04 他的口径：紫不是涂一块实色，是浮起一层玻璃）。 */
+.cleansec.on .cs-body{background:linear-gradient(var(--sel-soft),var(--sel-soft)),var(--raise);
+  box-shadow:inset 0 0 0 1px var(--sel-line)}
+.cs-body{max-height:190px;overflow:auto;border:1px solid var(--line-2);border-radius:var(--r-m);
+  background:var(--raise);padding:5px 6px}
+.cs-body.slim{max-height:110px}
+/* ⚠ 必须带 .panel 前缀：这些行长在 .panel 里，上面那条 `.panel label{display:block}`
+   （设置表单用的，(0,1,1)）严格压过裸 .cleanrow 的 (0,1,0) —— 11-04 实测
+   输给了它，勾选框和文字叠成上下两行。 */
+.panel .cleanrow,label.cleanrow{display:flex;align-items:flex-start;gap:var(--sp-2);padding:6px 7px;
+  border-radius:var(--r-s);cursor:pointer;
+  transition:background var(--dur-1) var(--ease)}
+.cleanrow:hover{background:var(--bg-2)}
+/* 勾上之后整行表态：紫调玻璃底 + 一道细紫环。原来那道 3px 实心左竖线撤了 ——
+   它是块"贴上去的紫条"，跟"浮起一层"不是一个材质语言；分不清的任务交给环和勾。 */
+.cleanrow.on{background:linear-gradient(var(--sel-soft),var(--sel-soft)),var(--raise);
+  box-shadow:inset 0 0 0 1px var(--sel-line)}
+/* 只读的两处（缓存明细、窗口列表）不可点 */
+.cleanrow.static{cursor:default}
+.cleanrow.static:hover{background:transparent}
+.cleanrow input{flex:none;margin:2px 0 0}
+.cr-main{min-width:0;flex:1}
+.cr-main code{display:block;font-size:var(--fs-sm);color:var(--ink);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cr-sub{display:block;margin-top:1px;font-size:var(--fs-xs);color:var(--muted);
+  font-variant-numeric:tabular-nums}
+/* 空态把实心面板换成虚线框：没东西就不该长得像可操作区 */
+.cs-body.empty{border-style:dashed;background:transparent}
+/* 没扫 / 扫空 / 失败：都给一个体面的容器 */
+.cs-state{padding:15px 10px;text-align:center;font-size:var(--fs-sm);
+  color:var(--muted);line-height:1.55}
+.cs-state.bad{color:var(--bad)}
+/* 操作条：按钮上直接写出「要动多少东西」—— 破坏性操作点到才知道就太迟了 */
+.cleanfoot{display:flex;align-items:center;gap:var(--sp-3);margin-top:var(--sp-3);flex-wrap:wrap}
+.cleanfoot .hint{flex:1 1 200px;margin:0}
+
+/* ---------- 确认条 ---------- */
+/* 确认条要长得像"要人点一下的东西"，而不是又一条路过的气泡：换成实底卡片
+   （--panel + --line），去掉玻璃模糊。底色、描边、阴影全走现成 token，不加新色。 */
+.toast.confirm{max-width:340px;display:flex;flex-direction:column;gap:5px;align-items:flex-start;
+  background:var(--panel);border:1px solid var(--line);backdrop-filter:none}
+.tc-title{font-size:var(--fs-md);font-weight:600;color:var(--ink)}
+.tc-sub{font-size:var(--fs-sm);color:var(--ink-2);line-height:1.55}
+.tc-row{display:flex;gap:var(--sp-2);margin-top:4px}
+.tc-list{margin:4px 0 0;padding-left:16px;display:flex;flex-direction:column;gap:2px}
+.tc-list li{font-size:var(--fs-sm);color:var(--ink);line-height:1.5}
+.tc-note{margin-top:5px;color:var(--muted);font-size:var(--fs-xs);line-height:1.5}
+
+/* ---------- 素材库卡片 ---------- */
+/* 内边距、间距、圆角与队列卡 .task **逐项对齐**：两种列表是同一个模子，
+   并排看才像一套。缩略图那一列跟着视口伸缩，窄窗口自动收窄而不是把正文挤没。
+   玻璃底与队列卡同源（--card），两种卡片在同一层光晕下是同一块材质。 */
+.libcard{display:grid;grid-template-columns:clamp(78px,9vw,108px) minmax(0,1fr);gap:0 var(--sp-3);
+  background:var(--card);
+  border:1px solid var(--card-line);border-radius:var(--r-l);
+  padding:clamp(7px,.85vw,10px) clamp(9px,1.05vw,12px);
+  margin-bottom:clamp(4px,.55vw,6px);box-shadow:var(--card-shadow),var(--card-hi);
+  transition:box-shadow var(--dur-2) var(--ease-out),transform var(--dur-2) var(--ease-out),
+             border-color var(--dur-2) var(--ease),background var(--dur-2) var(--ease);
+  /* 素材库最多 300 条：离屏的卡不参与布局与绘制（同 .task）。 */
+  content-visibility:auto;contain-intrinsic-size:auto 120px}
+.libcard:hover{border-color:var(--card-line-hover);
+  box-shadow:var(--card-shadow-hover),var(--card-ring),var(--card-hi);transform:translateY(-2px)}
+.libthumb{position:relative;width:clamp(78px,9vw,108px);aspect-ratio:16/9;border-radius:var(--r-s);overflow:hidden;
+  background:var(--bg-2);border:1px solid var(--line-2);display:grid;place-items:center}
+.libthumb img{width:100%;height:100%;object-fit:cover;display:block;
+  transition:transform var(--dur-2) var(--ease)}
+/* 悬停时封面轻轻推近一点：卡片本身已经抬起 2px，这里跟着动才像"整块在响应"。
+   overflow:hidden 在 .libthumb 上，所以放大不会溢出卡片。 */
+.libcard:hover .libthumb img{transform:scale(1.04)}
+/* 封面底部压一层渐隐暗角，让叠在上面的平台角标始终可读 */
+.libthumb::after{content:"";position:absolute;inset:auto 0 0 0;height:46%;
+  background:linear-gradient(to top,rgba(0,0,0,.42),transparent);pointer-events:none;opacity:0;transition:opacity var(--dur-1) var(--ease)}
+.libthumb:has(img)::after{opacity:1}
+.libthumb.nothumb{color:var(--muted)}
+.libthumb .ph{font-size:var(--fs-2xl);opacity:.6}
+/* 封面上的平台角标（玻璃胶囊），让「带封面」同时带出处信息 */
+.libbadge{position:absolute;left:7px;bottom:7px;z-index:1;font-size:var(--fs-micro);line-height:1;
+  padding:3px 8px;border-radius:var(--r-pill);color:#fff;font-weight:500;letter-spacing:.01em;
+  background:rgba(0,0,0,.5);backdrop-filter:blur(8px) saturate(1.4);
+  border:1px solid rgba(255,255,255,.18)}
+/* 平台角标全站统一：暗底白字（用户 11-22：小图上的网站文字统一白色，
+   看起来不费劲）。无缩略图的 plain 形态同款——暗底在白卡上照样读得清。 */
+.libbody{min-width:0}
+.libbody h4{margin:0 0 4px;font-size:var(--fs-lg);line-height:1.4;font-weight:700;
+  letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere;text-wrap:balance}
+.libkv{display:flex;gap:var(--sp-3);flex-wrap:wrap;font-size:var(--fs-sm);color:var(--ink-2);
+  font-variant-numeric:tabular-nums}
+.libsub{display:flex;gap:var(--sp-3);flex-wrap:wrap;font-size:var(--fs-sm);color:var(--muted);margin-top:4px}
+.libpath{font-size:var(--fs-xs);color:var(--ink-2);margin-top:6px}
+.libmiss{flex:none}
+/* 文件缺失提示：走 UI 圆润字体（不等宽），做成柔和 pill，
+   比原来套 <code> 的等宽字形柔和，且不会抢标题焦点。 */
+.libmiss{display:inline-flex;align-items:center;gap:6px;max-width:100%;
+  font-size:var(--fs-sm);font-weight:500;line-height:1.5;letter-spacing:.01em;
+  color:var(--bad);background:var(--bad-soft);
+  padding:3px 10px 3px 7px;border-radius:var(--r-pill);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.libmiss .mi{flex:none;width:14px;height:14px;border-radius:50%;
+  display:grid;place-items:center;font-style:normal;
+  font-size:var(--fs-micro);font-weight:700;line-height:1;
+  background:var(--bad);color:var(--on-accent)}
+.libmiss .mt{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.libpath:hover{background:var(--bg-2)}
+/* 窗口当时没判定完整 —— 这是「素材可能缺片段」的唯一提示，
+   给到警告色但不抢标题的视觉焦点。 */
+.libwarn{margin-top:6px;font-size:var(--fs-sm);color:var(--warn);
+  background:var(--warn-soft);padding:4px 9px;border-radius:var(--r-s);
+  display:inline-block}
+
+/* ---------- 图片选择器 ---------- */
+/* 卡片材质与取材页其它外层同一套（--card）：解析完链接长出来的
+   这张卡必须和上面的结果卡是同一块材质，否则一眼看出是两个东西（11-02 他指的）。 */
+/* 弹层基座已删：picker 的唯一形态是内嵌进取材结果流（11-22 改造），遮罩不再存在。 */
+.picker[hidden]{display:none}
+.picker-box{width:min(1080px,100%);max-height:88vh;display:flex;flex-direction:column;
+  background:var(--card);border:1px solid var(--card-line);border-radius:var(--r-l);
+  box-shadow:var(--shadow-m),var(--card-hi);overflow:hidden}
+.picker-head{display:flex;align-items:flex-start;gap:var(--sp-4);flex-wrap:wrap;
+  padding:14px 16px 12px;border-bottom:1px solid var(--line-2)}
+.ph-left{min-width:0;flex:1 1 220px}
+.picker-title{margin:0;font-size:var(--fs-lg);font-weight:650;color:var(--ink);letter-spacing:-.01em}
+.picker-sub{margin-top:4px;font-size:var(--fs-sm);color:var(--muted);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ph-right{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap}
+/* 缩略图网格：选中态靠强调色角标 + 描边表达（自绘角标替代原生小方框，和主题
+   一块材质）；卡片比例 4/5 —— Instagram 图文的主力就是 4:5 竖图，方格裁脸，
+   4/5 下竖图完整、横图裁边。 */
+.picker-grid{flex:1;min-height:170px;overflow:auto;padding:14px 16px;
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--sp-3)}
+.pick{position:relative;display:block;cursor:pointer;border-radius:var(--r-m);
+  background:var(--bg-2);border:1px solid var(--line-2);overflow:hidden;
+  transition:box-shadow var(--dur-1) var(--ease),transform var(--dur-2) var(--ease-out),
+             border-color var(--dur-1) var(--ease)}
+.pick:hover{box-shadow:var(--shadow-s);transform:translateY(-2px)}
+.pick.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft),var(--shadow-s)}
+.pick input{position:absolute;top:8px;right:8px;z-index:2;width:19px;height:19px;margin:0;
+  cursor:pointer;appearance:none;-webkit-appearance:none;border-radius:var(--r-s);
+  border:1px solid rgba(255,255,255,.55);background:rgba(8,10,14,.45);
+  transition:background var(--dur-1) var(--ease),border-color var(--dur-1) var(--ease)}
+.pick input:checked{border-color:var(--accent);background-color:var(--accent);
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-size:13px;background-position:center;background-repeat:no-repeat}
+.pick img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;background:var(--bg-2)}
+.pick img.broken{object-fit:contain;padding:20px;opacity:.35}
+/* meta 移出图片：压在照片上的渐变条改成图下一行正常文字（图干净，字也读得清）。
+   三站直链都没有尺寸元数据，尺寸位自然消失；条目全是正文时 kind 徽章由 JS 省略，
+   整行不渲染。 */
+.pick-meta{display:flex;align-items:center;gap:6px;
+  padding:6px 8px 7px;font-size:var(--fs-micro);line-height:1.2;color:var(--ink-2)}
+.pick-kind{padding:1px 6px;border-radius:var(--r-pill);
+  background:var(--line-2);color:var(--ink-2);white-space:nowrap}
+.pick-size{opacity:.85;white-space:nowrap}
+.pick-empty{grid-column:1/-1;padding:28px 12px;text-align:center;
+  color:var(--muted);font-size:var(--fs-md)}
+/* 底栏：左边只说一次"选了几张、存到哪"，右边是唯一的行动按钮（别在头尾各摆一个）。 */
+.picker-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);
+  padding:10px 16px;border-top:1px solid var(--line-2);font-size:var(--fs-sm);color:var(--ink-2)}
+.picker-count{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.picker-tip{margin-top:var(--sp-3);padding:9px 12px;font-size:var(--fs-md);
+  color:var(--ink-2);background:var(--bg-2);
+  border:1px solid var(--line-2);border-radius:var(--r-s)}
+.picker-tip.bad{color:var(--bad);background:var(--bad-soft);border-color:transparent}
+.picker-tip.ok{color:var(--ok);background:var(--ok-soft);border-color:transparent}
+/* 内嵌形态：长在结果区里，和取材页其它外层**同一块版面**——不再是一张卡中
+   之卡：picker-box 交出底色/描边/投影，标题、网格、底栏直接落在页面上，
+   只有底栏上一条虚线和页内其它分区收尾区分。网格也不再内部滚动，整页随
+   结果区自然长高（帖子的图就十张上下，撑不满一屏）。 */
+.picker.inline{position:static;inset:auto;z-index:auto;padding:0;
+  background:none;backdrop-filter:none;display:block;margin-top:var(--sp-3)}
+.picker.inline .picker-box{width:100%;max-height:none;background:none;
+  border:none;box-shadow:none;overflow:visible}
+.picker.inline .picker-head{padding:2px 0 10px;border-bottom:none}
+.picker.inline .picker-grid{max-height:none;padding:12px 0 2px}
+.picker.inline .picker-foot{padding:10px 0 0;border-top:1px dashed var(--line-2)}
+
+
+/* ---------- 动效降级 ---------- */
+/* 系统开了「减少动态效果」就整体停掉：入场、进度条、悬停位移全部失效。
+   之前一处都没有，视障与前庭敏感设置下这些动画照跑。 */
+/* 深色下主按钮的 hover 要反过来压暗。
+   主按钮是「墨黑底 / 页面底色字」，到了深色主题 --ink 变成近白 —— 这时再
+   filter:brightness(1.18) 等于什么都没发生（已经是白），必须往下压才有反馈。 */
+:root[data-theme="dark"] .btn.primary:hover{filter:brightness(.93)}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .btn.primary:hover{filter:brightness(.93)}
+}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    animation-duration:.01ms!important;animation-iteration-count:1!important;
+    transition-duration:.01ms!important;scroll-behavior:auto!important}
+  .libcard:hover,.pick:hover,.btn:hover{transform:none}
+}
+
+/* 窄窗口（浏览器里手动拖小、或分屏）：侧栏收成图标条，主区拿回宽度。
+   入口保留图标、隐去文字；栅格列宽、侧栏内距与入口内距都在下面改。 */
+@media (max-width:820px){
+  .preview{grid-template-columns:1fr}
+  /* 出口状态是关键信息，窄屏折叠成一行横向滚动，而不是整条藏掉 */
+  .envstrip{max-width:100%;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto}
+  .grid2{grid-template-columns:1fr}
+  .taskacts{flex-wrap:wrap}
+  .titlebar{grid-template-columns:60px minmax(0,1fr)}
+  .app-shell{grid-template-columns:60px minmax(0,1fr)}
+  .sidebar{padding:16px 7px 12px}
+  .brand{padding:0 0 14px;justify-content:center}
+  .brand div{display:none}
+  .tab{grid-template-columns:18px;justify-content:center;padding:11px 0;gap:0}
+  .tab-t,.tab .pill{display:none}
+  main{padding:20px 14px 96px}
+}
+/* 再窄一点：素材卡改成竖排（缩略图在上、文字在下），一行塞不下就别硬塞。 */
+@media (max-width:640px){
+  .libcard{grid-template-columns:1fr}
+  .libthumb{width:100%}
+  .welcome{padding:24px 16px 20px}
+}
+
+/* ---------- 退出确认 ---------- */
+.quitmask{position:fixed;inset:0;z-index:80;display:grid;place-items:center;
+  background:rgba(16,18,24,.34);animation:fade var(--dur-1) var(--ease)}
+/* 弹出来的对话框和卡片是**同一块玻璃**（11-03 他的口径："弹出来的和卡片界面也要一样"）。
+   原来这里是实心 --panel，压在遮罩上像一块白板，跟后面的卡片不是一套材质。
+   里面的 quit-opt / 输入框仍是实心 —— 和"卡片上放实心控件"的既有语言一致。 */
+.quitbox{width:min(92vw,392px);background:var(--card);border:1px solid var(--card-line);
+  border-radius:var(--r-l);box-shadow:var(--shadow-l),var(--card-hi);
+  padding:20px 20px 14px;animation:in var(--dur-2) var(--ease)}
+/* 「一起搬 / 只改路径 / 取消」三选一。三种按钮各自权重分明：
+   主按钮=搬，普通=只改路径，ghost=取消。 */
+.move-opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.quit-title{margin:0 0 4px;font-size:var(--fs-xl);font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+.quit-sub{margin:0 0 14px;font-size:var(--fs-sm);color:var(--muted)}
+/* 两个命令链接：上面一行加粗结论、下面一行灰字说明，跟原生任务对话框的读法一致。 */
+.quit-opt{display:grid;gap:2px;width:100%;text-align:left;padding:10px 12px;margin-bottom:8px;
+  background:var(--panel-2);border:1px solid var(--line);border-radius:var(--r-s);
+  cursor:pointer;font:inherit;color:inherit;
+  transition:border-color var(--dur-1) var(--ease),box-shadow var(--dur-1) var(--ease),
+             background var(--dur-1) var(--ease)}
+.quit-opt:hover{border-color:var(--ink-2);box-shadow:var(--shadow-s)}
+.quit-opt:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.quit-opt b{font-size:var(--fs-md);font-weight:600}
+.quit-opt span{font-size:var(--fs-sm);color:var(--muted)}
+.quit-remember{display:flex;align-items:center;gap:7px;font-size:var(--fs-sm);
+  color:var(--ink-2);margin:2px 0 12px;cursor:pointer}
+.quit-foot{display:flex;justify-content:flex-end}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+
