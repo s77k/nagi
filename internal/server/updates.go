@@ -3,16 +3,21 @@ package server
 // 环境与依赖的手动更新接口（用户 10-31 明确要的）。只有按钮按下去才会动：
 // 不做自动自更新——那等于从远程拉代码来执行，与他"怕病毒"的口径冲突（§10）。
 //
-// 四件可升级的东西与各自的来源：
-//   yt-dlp  官方只发 onefile exe。bin 里那个是 onedir，onefile 解包要写 %TEMP%，
-//           而 D:\Work 是 Low 完整性目录直接解不动——所以启动器必须换，且子进程
-//           统一走 ChildEnv 的 TMP 重定向（#14 的既有机制，10-31 实测 onefile
-//           配重定向 --version 正常）。换完顺手把没人再用的 _internal 删掉。
-//   ffmpeg  gyan 的 essentials zip（GitHub GyanD/codexffmpeg 镜像，gyan.dev 本机
-//           只有 ~10 KB/s）。抽 ffmpeg.exe + ffprobe.exe 两个文件换。
-//   node    nodejs.org 官方 win-x64 zip，抽 node.exe 换单文件。
-//   pot     bgutil-pot 的发布资产形态不固定，检查给版本；没有认得出的 Windows
-//           资产就明说，让人去 release 页手动换，不硬猜。
+// 五件可升级/可下载安装的东西与各自的来源：
+//   yt-dlp     官方只发 onefile exe。bin 里那个是 onedir，onefile 解包要写 %TEMP%，
+//             而 D:\Work 是 Low 完整性目录直接解不动——所以启动器必须换，且子进程
+//              统一走 ChildEnv 的 TMP 重定向（#14 的既有机制，10-31 实测 onefile
+//              配重定向 --version 正常）。换完顺手把没人再用的 _internal 删掉。
+//   ffmpeg     gyan 的 essentials zip（GitHub GyanD/codexffmpeg 镜像，gyan.dev 本机
+//              只有 ~10 KB/s）。抽 ffmpeg.exe + ffprobe.exe 两个文件换。
+//   gallery-dl 官方独立可执行文件托管在 Codeberg releases（GitHub 只有源码包），
+//              单文件换 bin/gallery-dl.exe。
+//   node       nodejs.org 官方 win-x64 zip，抽 node.exe 换单文件。
+//   pot        bgutil-pot 的发布资产形态不固定，检查给版本；没有认得出的 Windows
+//              资产就明说，让人去 release 页手动换，不硬猜。
+//
+// 组件缺失时这些接口也负责首次安装：默认落点是项目 bin/ 内的固定路径，仍然只在
+// 用户点按钮后下载，不做后台自动更新。
 
 import (
 	"archive/zip"
@@ -58,11 +63,15 @@ type updateHub struct {
 	comps map[string]*updateComp
 }
 
+// updateNames 同时决定列表展示顺序、检查并发项与暂存目录清理范围。
+var updateNames = []string{"yt-dlp", "ffmpeg", "gallery-dl", "node", "pot"}
+
 var updates = &updateHub{comps: map[string]*updateComp{
-	"yt-dlp": {Name: "yt-dlp", Label: "yt-dlp", State: "idle"},
-	"ffmpeg": {Name: "ffmpeg", Label: "ffmpeg + ffprobe", State: "idle"},
-	"node":   {Name: "node", Label: "node", State: "idle"},
-	"pot":    {Name: "pot", Label: "bgutil-pot 组件", State: "idle"},
+	"yt-dlp":     {Name: "yt-dlp", Label: "yt-dlp", State: "idle"},
+	"ffmpeg":     {Name: "ffmpeg", Label: "ffmpeg + ffprobe", State: "idle"},
+	"gallery-dl": {Name: "gallery-dl", Label: "gallery-dl", State: "idle"},
+	"node":       {Name: "node", Label: "node", State: "idle"},
+	"pot":        {Name: "pot", Label: "bgutil-pot 组件", State: "idle"},
 }}
 
 func (h *updateHub) get(name string) *updateComp {
@@ -101,7 +110,7 @@ func (h *updateHub) snapshot() []*updateComp {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	out := make([]*updateComp, 0, len(h.comps))
-	for _, name := range []string{"yt-dlp", "ffmpeg", "node", "pot"} {
+	for _, name := range updateNames {
 		c := *h.comps[name]
 		out = append(out, &c)
 	}
@@ -113,7 +122,7 @@ func (h *updateHub) snapshot() []*updateComp {
 // （finish.go:216 同一条教训，10-31 用户报"时不时弹出提示符窗口"即此）。
 // 20s 硬超时也不能省：探测目标可能是刚下载来的 exe（AV 锁、onefile 解包
 // 卡住都会挂），没超时 = /api/updates 全局被拖死 + 组件永远停在 applying。
-func probeVersion(exe string, args []string) string {
+var probeVersion = func(exe string, args []string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	cmd := exec.Command(exe, args...)
@@ -188,13 +197,18 @@ func cachedVersions(s config.Settings) map[string]string {
 				out["node"] = v
 			}
 		}
+		if exe := config.GalleryDLExe(); exe != "" {
+			if v := probeVersion(exe, []string{"--version"}); v != "" {
+				out["gallery-dl"] = v
+			}
+		}
 		if exe := config.PotExe(); exe != "" {
 			if v := probeVersion(exe, []string{"--version"}); v != "" {
 				out["pot"] = v
 			}
 		}
 
-		// 无条件刷时间戳：四个二进制都查不到时 out 为空，仍需在 60 秒内复用，
+		// 无条件刷时间戳：组件都查不到时 out 为空，仍需在 60 秒内复用，
 		// 避免被轮询叠成子进程排队；若期间被 invalidateVersionCache 作废则不覆盖。
 		versionCacheMu.Lock()
 		if versionCacheGen == gen {
@@ -218,7 +232,7 @@ func invalidateVersionCache() {
 }
 
 func (s *Server) handleUpdates(w http.ResponseWriter, r *http.Request) {
-	// 这一发会起最多四个子进程（各 20 秒超时）去问版本，属于"能被轰"的 GET —— 跨站
+	// 这一发会起最多五个子进程（各 20 秒超时）去问版本，属于"能被轰"的 GET —— 跨站
 	// 一个 <img> 就能打，连预检都不用。与 /api/env?force=1 同类（那边早就加了闸）。
 	// UI 的 api() 每个请求都带 X-nagi，扩展只打 /api/ping，加这道闸对正常使用零成本。
 	if r.Header.Get("X-nagi") == "" {
@@ -250,10 +264,11 @@ func (s *Server) egressHTTP(timeout time.Duration) *http.Client {
 	return &http.Client{Timeout: timeout}
 }
 
-// ghTag 不走 GitHub API：匿名配额按出口 IP 计，共享出口基本天天被打光。
-// releases/latest 的 302 Location 本身就带 tag（releases/tag/<版本>），零配额。
-func ghTag(c *http.Client, repo string) (string, error) {
-	req, err := http.NewRequest("HEAD", "https://github.com/"+repo+"/releases/latest", nil)
+// releaseTag 不走 GitHub/Codeberg API：匿名配额按出口 IP 计，共享出口基本天天
+// 被打光。releases/latest 的 302/303 Location 本身就带 tag（releases/tag/<版本>），
+// 零配额，两个站点都适用。
+func releaseTag(c *http.Client, base, repo string) (string, error) {
+	req, err := http.NewRequest("HEAD", strings.TrimRight(base, "/")+"/"+repo+"/releases/latest", nil)
 	if err != nil {
 		return "", err
 	}
@@ -269,11 +284,81 @@ func ghTag(c *http.Client, repo string) (string, error) {
 	if loc == "" {
 		return "", fmt.Errorf("没有拿到重定向（HTTP %d）", resp.StatusCode)
 	}
-	tag := path.Base(loc)
-	if tag == "" || tag == "latest" {
+	tag := path.Base(strings.TrimRight(loc, "/"))
+	if tag == "" || tag == "latest" || tag == "." {
 		return "", fmt.Errorf("重定向里没有版本号：%s", loc)
 	}
 	return tag, nil
+}
+
+// updateSource 描述“releases/latest 跳转拿 tag，资产地址由 tag 拼出来”的组件。
+// gallery-dl 的独立可执行文件只发在 Codeberg（GitHub 只有源码包），所以 base 不写死。
+type updateSource struct {
+	name, base, repo, note string
+	asset                  func(tag string) string
+	latest                 func(tag string) string // tag → 展示/比较用版本号，nil 表示原样
+}
+
+var updateSources = []updateSource{
+	{"yt-dlp", "https://github.com", "yt-dlp/yt-dlp", "",
+		// 必须钉 tag，不能用 latest/download：校验清单要和下载件同版本。
+		func(tag string) string {
+			return "https://github.com/yt-dlp/yt-dlp/releases/download/" + tag + "/yt-dlp.exe"
+		}, nil},
+	{"ffmpeg", "https://github.com", "GyanD/codexffmpeg", "",
+		func(tag string) string {
+			return "https://github.com/GyanD/codexffmpeg/releases/download/" + tag + "/ffmpeg-" + tag + "-essentials_build.zip"
+		}, nil},
+	{"gallery-dl", "https://codeberg.org", "mikf/gallery-dl", "",
+		func(tag string) string {
+			return "https://codeberg.org/mikf/gallery-dl/releases/download/" + tag + "/gallery-dl.exe"
+		}, func(tag string) string { return strings.TrimPrefix(tag, "v") }},
+	{"pot", "https://github.com", "brainicism/bgutil-ytdlp-pot-provider",
+		"这个项目没有固定的 Windows 资产名，升级请去项目的发布页手动替换 bgutil-pot.exe",
+		func(string) string { return "" }, nil},
+}
+
+// resolveLatest 查一个组件的最新版本与下载地址。检查更新与「缺失时直接点下载」
+// 共用这一条：两条路径不能各拼一套地址，否则校验清单与下载件会漂版本。
+var resolveLatest = func(s *Server, name string) (latest, url, note string, err error) {
+	if name == "node" {
+		// node：dist 列表首位可能是 alpha/nightly，只取 LTS。
+		c2 := s.egressHTTP(15 * time.Second)
+		resp, err := c2.Get("https://nodejs.org/dist/index.json")
+		if err != nil {
+			return "", "", "", err
+		}
+		defer resp.Body.Close()
+		var list []struct {
+			Version string `json:"version"`
+			LTS     any    `json:"lts"`
+		}
+		if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&list); err != nil {
+			return "", "", "", err
+		}
+		for _, e := range list {
+			if _, isLTS := e.LTS.(string); !isLTS || strings.Contains(e.Version, "-") {
+				continue
+			}
+			return e.Version, "https://nodejs.org/dist/" + e.Version + "/node-" + e.Version + "-win-x64.zip", "", nil
+		}
+		return "", "", "", errors.New("没找到可用的 LTS 版本")
+	}
+	for _, src := range updateSources {
+		if src.name != name {
+			continue
+		}
+		tag, err := releaseTag(s.egressHTTP(15*time.Second), src.base, src.repo)
+		if err != nil {
+			return "", "", "", err
+		}
+		ver := tag
+		if src.latest != nil {
+			ver = src.latest(tag)
+		}
+		return ver, src.asset(tag), src.note, nil
+	}
+	return "", "", "", fmt.Errorf("不认识的组件：%s", name)
 }
 
 // beginUpdateCheck 把「没在升级中」的判定与置 checking 合成一次加锁。
@@ -311,87 +396,29 @@ func settleUpdateCheck(name string) {
 
 func (s *Server) checkUpdates() {
 	var wg sync.WaitGroup
-	wg.Add(4)
-	// 三个 GitHub 组件只差仓库与资产名，表驱动省去三段逐字重复。
-	for _, c := range []struct {
-		name, repo, label, note string
-		asset                   func(tag string) string
-	}{
-		{"yt-dlp", "yt-dlp/yt-dlp", "yt-dlp 检查", "",
-			// 必须钉 tag，不能用 latest/download：校验清单要和下载件同版本。
-			func(tag string) string {
-				return "https://github.com/yt-dlp/yt-dlp/releases/download/" + tag + "/yt-dlp.exe"
-			}},
-		{"ffmpeg", "GyanD/codexffmpeg", "ffmpeg 检查", "",
-			func(tag string) string {
-				return "https://github.com/GyanD/codexffmpeg/releases/download/" + tag + "/ffmpeg-" + tag + "-essentials_build.zip"
-			}},
-		{"pot", "brainicism/bgutil-ytdlp-pot-provider", "pot 检查",
-			"这个项目没有固定的 Windows 资产名，升级请去项目的发布页手动替换 bgutil-pot.exe",
-			func(string) string { return "" }},
-	} {
-		guard.Go(c.label, func() {
+	wg.Add(len(updateNames))
+	for _, name := range updateNames {
+		name := name
+		guard.Go(name+" 检查", func() {
 			defer wg.Done()
-			defer settleUpdateCheck(c.name)
-			if !beginUpdateCheck(c.name) {
+			defer settleUpdateCheck(name)
+			if !beginUpdateCheck(name) {
 				return
 			}
-			tag, err := ghTag(s.egressHTTP(15*time.Second), c.repo)
-			updates.set(c.name, func(u *updateComp) {
+			latest, url, note, err := resolveLatest(s, name)
+			updates.set(name, func(u *updateComp) {
 				if u.State == "applying" {
 					return // 正在换文件，别翻回 idle
 				}
-				u.Latest, u.URL = tag, ""
+				u.Latest, u.URL = latest, url
 				if err != nil {
 					u.Note, u.State = "查最新版失败："+err.Error(), "failed"
 					return
 				}
-				u.URL = c.asset(tag)
-				if c.note != "" {
-					u.Note = c.note
-				}
-				u.State = "idle"
+				u.Note, u.State = note, "idle"
 			})
 		})
 	}
-	guard.Go("node 检查", func() {
-		defer wg.Done() // node：dist 列表首位可能是 alpha/nightly，只取 LTS
-		defer settleUpdateCheck("node")
-		if !beginUpdateCheck("node") {
-			return
-		}
-		c2 := s.egressHTTP(15 * time.Second)
-		resp, err := c2.Get("https://nodejs.org/dist/index.json")
-		ver, asset := "", ""
-		if err == nil {
-			var list []struct {
-				Version string `json:"version"`
-				LTS     any    `json:"lts"`
-			}
-			if json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&list) == nil {
-				for _, e := range list {
-					if _, isLTS := e.LTS.(string); !isLTS || strings.Contains(e.Version, "-") {
-						continue
-					}
-					ver = e.Version
-					asset = "https://nodejs.org/dist/" + ver + "/node-" + ver + "-win-x64.zip"
-					break
-				}
-			}
-			resp.Body.Close()
-		}
-		updates.set("node", func(u *updateComp) {
-			if u.State == "applying" {
-				return
-			}
-			u.Latest, u.URL = ver, asset
-			if err != nil {
-				u.Note, u.State = "查最新版失败："+err.Error(), "failed"
-				return
-			}
-			u.State = "idle"
-		})
-	})
 	wg.Wait()
 }
 
@@ -433,10 +460,23 @@ func (s *Server) handleUpdatesApply(w http.ResponseWriter, r *http.Request) {
 	if c.URL == "" {
 		if body.Name == "pot" {
 			writeErr(w, http.StatusBadRequest, "pot 没有认得出的 Windows 升级包，去项目的发布页手动替换 bgutil-pot.exe")
-		} else {
-			writeErr(w, http.StatusBadRequest, "先点「检查更新」拿到下载地址，再升级")
+			return
 		}
-		return
+		// 缺失组件不必先点「检查更新」：现查一次同版本的下载地址，再进入下载。
+		latest, url, note, err := resolveLatest(s, body.Name)
+		if err != nil {
+			writeErr(w, http.StatusBadGateway, "拿不到最新版下载地址："+err.Error())
+			return
+		}
+		if url == "" {
+			writeErr(w, http.StatusBadRequest, "这个组件没有可自动下载的包，请按说明手动更新")
+			return
+		}
+		updates.set(body.Name, func(u *updateComp) {
+			if u.State != "applying" {
+				u.Latest, u.URL, u.Note, u.State = latest, url, note, "idle"
+			}
+		})
 	}
 	if !updates.beginApply(body.Name) {
 		writeErr(w, http.StatusConflict, "这一项正在升级中")
@@ -517,6 +557,9 @@ func (s *Server) applyUpdate(name string) {
 	case "yt-dlp":
 		targets = []string{dl}
 		verifyArgs = []string{"--version"}
+	case "gallery-dl":
+		targets = []string{dl}
+		verifyArgs = []string{"--version"}
 	case "node":
 		if err := extractZip(dl, stage, "node.exe"); err != nil {
 			fail("解包失败：%v", err)
@@ -549,61 +592,36 @@ func (s *Server) applyUpdate(name string) {
 			return
 		}
 	}
-	live := liveTargets(name, st)
-	if len(live) != len(targets) {
-		fail("找不到在用的可执行文件，没动旧的")
+	live, install, why := planUpdateTargets(name, st)
+	if why != "" {
+		fail("%s", why)
 		return
 	}
-	// 在用的路径必须先解成绝对路径再动。FfmpegExe 在没有自带/手填路径时兜底
-	// 返回裸名 "ffmpeg"（那是给子进程用的，解析交给 LookPath）—— 拿它去
-	// os.Rename，".bak" 与目标都会落在**当前工作目录**：更新看起来成功，
-	// 真正在 PATH 上跑的那个一个字节没换（11-03 修）。
-	root, _ := filepath.Abs(config.Root)
-	for i, l := range live {
-		abs, ok := resolveLivePath(l)
-		if !ok {
-			fail("找不到在用文件的实际路径：%s（没动旧的）", l)
-			return
+	if install {
+		for _, l := range live {
+			if err := os.MkdirAll(filepath.Dir(l), 0o755); err != nil {
+				fail("建不了保存目录：%v", err)
+				return
+			}
 		}
-		rel, err := filepath.Rel(root, abs)
-		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
-			fail("在用程序不在项目目录内，不自动替换：%s", abs)
-			return
-		}
-		live[i] = abs
 	}
 
-	// 备份旧的，新货顶上；换完复验，失败整体回滚。
-	baks := make([]string, len(live))
-	for i, l := range live {
-		bak := l + ".bak"
-		_ = os.Remove(bak)
-		if err := os.Rename(l, bak); err != nil {
-			for j := 0; j < i; j++ {
-				_ = os.Rename(baks[j], live[j])
-			}
-			fail("旧文件换不动（多半正被占用，先停掉相关任务）：%v", err)
-			return
-		}
-		baks[i] = bak
-		if err := copyFile(targets[i], l); err != nil {
-			for j := 0; j <= i; j++ {
-				_ = os.Rename(baks[j], live[j])
-			}
-			fail("新文件落位失败：%v", err)
-			return
-		}
+	// 备份旧的（首次安装没有旧文件），新货顶上；换完复验，失败整体回滚。
+	baks, err := placeFiles(live, targets)
+	if err != nil {
+		fail("%v", err)
+		return
 	}
 	ver := probeVersion(live[0], verifyArgs)
 	if ver == "" {
-		for i, l := range live {
-			_ = os.Rename(baks[i], l)
-		}
+		restoreFiles(live, baks)
 		fail("换上之后跑不起来，已回滚")
 		return
 	}
 	for _, bak := range baks {
-		_ = os.Remove(bak)
+		if bak != "" {
+			_ = os.Remove(bak)
+		}
 	}
 	// yt-dlp 换成 onefile 后 _internal 再没人读，删掉省 40 MB。
 	if name == "yt-dlp" {
@@ -611,7 +629,44 @@ func (s *Server) applyUpdate(name string) {
 	}
 	updates.set(name, func(c *updateComp) { c.State, c.Version, c.Note = "ok", ver, verifyNote })
 	invalidateVersionCache() // 二进制换了，缓存的自报版本作废
-	log.Printf("升级 %s 完成：现在 %s（%s）", name, ver, verifyNote)
+	if install {
+		log.Printf("安装 %s 完成：%s（%s）", name, ver, verifyNote)
+	} else {
+		log.Printf("升级 %s 完成：现在 %s（%s）", name, ver, verifyNote)
+	}
+}
+
+// placeFiles 把 targets 逐个复制到 live：已存在的旧文件先改名为 .bak，首次安装直接新建。
+// 任一步失败都会把已改动的现场恢复回去（有备份换回、新建的删掉），不会留下半套文件。
+func placeFiles(live, targets []string) ([]string, error) {
+	baks := make([]string, len(live))
+	for i, l := range live {
+		if _, err := os.Stat(l); err == nil {
+			bak := l + ".bak"
+			_ = os.Remove(bak)
+			if err := os.Rename(l, bak); err != nil {
+				restoreFiles(live[:i], baks[:i])
+				return nil, fmt.Errorf("旧文件换不动（多半正被占用，先停掉相关任务）：%v", err)
+			}
+			baks[i] = bak
+		}
+		if err := copyFile(targets[i], l); err != nil {
+			restoreFiles(live[:i+1], baks[:i+1])
+			return nil, fmt.Errorf("新文件落位失败：%v", err)
+		}
+	}
+	return baks, nil
+}
+
+// restoreFiles 把前 len(live) 个位置恢复：有 .bak 就换回去，没有就删掉新拷入的文件。
+func restoreFiles(live, baks []string) {
+	for j := 0; j < len(live); j++ {
+		if baks[j] != "" {
+			_ = os.Rename(baks[j], live[j])
+		} else {
+			_ = os.Remove(live[j])
+		}
+	}
 }
 
 // ytdlpProbe 拼出 yt-dlp 版本探测的命令：整组前缀后接 --version，与
@@ -657,12 +712,95 @@ func liveTargets(name string, st config.Settings) []string {
 	case "ffmpeg":
 		exe := config.FfmpegExe(st)
 		return []string{exe, filepath.Join(filepath.Dir(exe), "ffprobe.exe")}
+	case "gallery-dl":
+		if exe := config.GalleryDLExe(); exe != "" {
+			return []string{exe}
+		}
 	case "pot":
 		if exe := config.PotExe(); exe != "" {
 			return []string{exe}
 		}
 	}
 	return nil
+}
+
+// ytdlpCustomCmd 判 yt-dlp 是否由设置里的「启动命令」自定义（非空数组）。
+func ytdlpCustomCmd(st config.Settings) bool {
+	for _, x := range st.YtdlpCmd {
+		if strings.TrimSpace(x) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// insideRoot 判绝对路径是否落在项目目录内（含项目目录本身）。
+func insideRoot(root, abs string) bool {
+	rel, err := filepath.Rel(root, abs)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator))
+}
+
+// installTargets 是新装时的落点：全部位于项目目录内，不碰系统 PATH 上的程序。
+func installTargets(name string, st config.Settings) []string {
+	bin := filepath.Join(config.Root, "bin")
+	root, _ := filepath.Abs(config.Root)
+	switch name {
+	case "yt-dlp":
+		// 手填的项目内单文件路径就是安装落点：拷过去后 ytdlp_cmd 立刻生效，
+		// 不会下完又落到别处导致设置指向的文件依旧缺失。
+		if cmd := config.YtdlpCmd(st); len(cmd) == 1 && filepath.IsAbs(cmd[0]) && insideRoot(root, cmd[0]) {
+			return []string{cmd[0]}
+		}
+		return []string{filepath.Join(bin, "yt-dlp", "yt-dlp.exe")}
+	case "ffmpeg":
+		// 已有 ffmpeg.exe 但缺 ffprobe.exe 时补在同一个目录，--ffmpeg-location 才能一起找到。
+		if exe := config.FfmpegExe(st); exe != "" && exe != "ffmpeg" {
+			return []string{exe, filepath.Join(filepath.Dir(exe), "ffprobe.exe")}
+		}
+		return []string{filepath.Join(bin, "ffmpeg.exe"), filepath.Join(bin, "ffprobe.exe")}
+	case "gallery-dl":
+		return []string{filepath.Join(bin, "gallery-dl.exe")}
+	case "node":
+		return []string{filepath.Join(bin, "node.exe")}
+	}
+	return nil
+}
+
+// planUpdateTargets 决定这次是替换现有文件还是新装到项目 bin/：
+//   - 在用路径全部存在且位于项目目录内 → 替换（保持原有“不替换系统 PATH 程序”的边界）；
+//   - 否则按默认落点新装；自定义 yt-dlp 命令找不到文件时明确拒绝，不擅自改投 bin/。
+func planUpdateTargets(name string, st config.Settings) (live []string, install bool, why string) {
+	root, _ := filepath.Abs(config.Root)
+	existing := liveTargets(name, st)
+	if len(existing) > 0 {
+		out := make([]string, len(existing))
+		allOK := true
+		for i, l := range existing {
+			abs, ok := resolveLivePath(l)
+			if !ok {
+				allOK = false
+				break
+			}
+			if !insideRoot(root, abs) {
+				return nil, false, "在用程序不在项目目录内，不自动替换：" + abs
+			}
+			out[i] = abs
+		}
+		if allOK {
+			return out, false, ""
+		}
+	}
+	if name == "yt-dlp" && ytdlpCustomCmd(st) {
+		cmd := config.YtdlpCmd(st)
+		targets := installTargets(name, st)
+		if len(cmd) != 1 || len(targets) != 1 || filepath.Clean(cmd[0]) != filepath.Clean(targets[0]) {
+			return nil, false, "自定义的 yt-dlp 启动命令找不到对应可执行文件，没动旧的；清空该设置或改成有效路径"
+		}
+	}
+	if targets := installTargets(name, st); len(targets) > 0 {
+		return targets, true, ""
+	}
+	return nil, false, "找不到在用的可执行文件，没动旧的"
 }
 
 // stageDir 是某个组件的升级暂存目录：data/tmp/updates/<组件>。
@@ -679,7 +817,7 @@ func stageDir(name string) string {
 //
 // 正在升级的那几个一个都不碰 —— 两个组件可以同时升级。
 func sweepStaleStages() (removed int, freed int64) {
-	for _, name := range []string{"yt-dlp", "ffmpeg", "node", "pot"} {
+	for _, name := range updateNames {
 		if c := updates.get(name); c != nil && c.State == "applying" {
 			continue
 		}
