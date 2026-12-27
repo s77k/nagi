@@ -65,7 +65,7 @@ go build -trimpath -ldflags "-s -w -H=windowsgui" -o nagi.exe .
 15. **界面纪律。** 长得能点就必须有动作；没有动作的块不要用按钮样式。结论后面直接跟数字，单位沿用用户口径。提示、错误和警告融入版面，不甩大色块。
 16. **用户可见面禁用实现术语与内部路径。** 内部目录/文件名、台账、边车、开发备注不得出现在界面、错误卡、提示、toast 里，改成行为描述；可自助排障的技术名词（yt-dlp/ffmpeg/cookies、HTTP 状态码、校验等）按需保留。排障日志面板与“原始报错”折叠区除外。
 17. **默认行为固定。** 字幕默认不生成；封面、元数据、章节默认内嵌；X/YouTube 点播默认 H.264+AAC 兼容档；直播默认站点最高档；画质选择不做持久化记忆。
-18. **外部工具不自动更新。** yt-dlp、gallery-dl、ffmpeg 等由人工升级，升级后必须真机复验。
+18. **外部工具不自动更新，但缺失可手动下载安装。** yt-dlp、gallery-dl、ffmpeg、node 缺失时在「环境与更新」点「下载」从官方发布页取最新版并落到项目 `bin/`；已有程序仍由人工点击升级，升级后必须真机复验。
 19. **素材只认指定保存目录里实际存在的东西。** 素材库只按出处记录显示盘上还在的条目；启动与手动刷新都会对账一次。只剩封面的条目目录视为用户自行挪走，不清理、不报错、也不为它单独记一条记录。
 
 产品主体：粘贴链接 → 解析标题/档位 → 入队 → 下载或录制 → 成品归档 → 写出处记录 → 素材库查看与检索。旁路两条：纯图帖走 gallery-dl 勾选下载；直播录制中可「结束并保存」把已写片段转正。
@@ -161,6 +161,7 @@ go build -trimpath -ldflags "-s -w -H=windowsgui" -o nagi.exe .
 - **P-13** X Space 回放总时长与进度百分比：X 的 `/status/<id>` 直播链接由 yt-dlp 解析成 `twitter:spaces`（`was_live` 回放，音频档 `protocol=m3u8` 无 duration）。`CheckWindow` 对 `twitter:spaces`/`TwitterSpaces` 读音频档 m3u8 清单（`EXTINF` 总和 + `ENDLIST`），回放时填 `Window`/`DurationSec`/`Duration`，正在播的 Space 不造片长；`xSpaceLive` 对已结束回放同样从清单读总时长。引擎 `parseLine` 对无百分比进度行在 `DurationSec>0` 时按已录时钟算百分比（yt-dlp 委托 ffmpeg 的 `size=… time=…` 与直播进度行两条路），无分母直播保持只显示已录时长/字节；前端直播卡在 `progress>0` 且未完成时显示百分比；原生 Space 回放的起点提示改为「录的是完整回放」。
 - **P-14** 抖音点播详情接口 403 修复（2026-12-27）：根因是抖音 `aweme/v1/web/aweme/detail/` 前的 ArgusSecurityPlugin 要求精确小写请求头 `x-tt-argus: 1` 与 `uifid: <cookie UIFID/UIFID_TEMP>`，而 yt-dlp 的 urllib 栈把头名规范成 `X-Tt-Argus`，被网关判成 `Signature Not Found`。新增项目自带 yt-dlp 插件 `plugins/douyin-argus/yt_dlp_plugins/extractor/douyin_argus.py`（私有子类覆盖 `DouyinIE`，用 `http.client` 发送原始小写头；`baseArgs` 仅对 `site == "douyin"` 传 `--plugin-dirs`）。该问题只属于抖音，不改其它站点或全局请求头。插件失败（cookies 缺失/过期或其它 HTTP 状态）时保持既有 `Fresh cookies` / 原始报错分类，抖音处置话术改为提示补含 `UIFID` 的 cookies，仍失败再用扩展「发给 nagi 下载」。
 - **P-15** Twitch 直播卡片规范化：`BuildPreview` 的平台显示名改用 `cookies` 站点表的显示名（`TwitchStream` → `Twitch`，与自研直播的站点口径一致，未识别站点才回退提取器键）；`CheckWindow` 识别 `twitch:stream`/`TwitchStream`，按 Twitch「从开头」走本场回放（VOD）的语义给出可回溯结论与提示，不再套用 YouTube 式 HLS 序号判据（Twitch 清单序号从开播累计，会被误判成开头已滚出）；前端录制起点提示按 Twitch 回放语义显示；`RequeueLive` 重建续录任务时补齐 `platform`、`published`、`thumbnail`、`duration`、`live_cap`、`live_status`、`window` 等元数据，第二段录制卡与素材库条目不再丢平台/封面。
+- **P-16** 缺失工具的程序内下载安装（2026-12-27）：`resolveLatest` 统一检查与直接下载的版本/地址解析；`gallery-dl` 加入组件列表，tag 从 Codeberg `releases/latest` 跳转取得（GitHub 仓库只发源码），展示版本去掉 `v` 前缀。组件缺失时页面显示「未安装」与「下载」按钮，不必先点「检查更新」，后端现查同版本地址后复用下载、SHA-256 校验、落位、复验与回滚链路；`planUpdateTargets` 区分「替换项目内已有文件」与「首次安装到项目 `bin/`」，拒绝替换系统 PATH 程序与解释器型自定义 `yt-dlp` 命令；`placeFiles` / `restoreFiles` 支持无 `.bak` 的首次安装回滚；安装完成后前端自动刷新自检与环境状态。`bgutil-pot` 因资产名不固定仍需手动放置。
 
 **W · 窗口、进程与退出**
 
@@ -394,7 +395,7 @@ FFmpeg 的实际选择顺序是：手填且存在的路径 → 项目内 `bin/ff
 | 启动后素材库记录被清理 | `internal/engine/reconcile.go` 的 `pathState`、`internal/engine/sweep.go` 的 `dropStaleRecords` / `dropStaleTasks`；现在只删「卷可达且成品明确不在」的那几条 |
 | 对账提示「保存目录访问不到，未刷新」 | 输出目录所在卷离线或权限不足，是**有意的整轮跳过**，不是故障；盘恢复后下一次开机或点「刷新」自动补上 |
 | 对账提示「另有 N 条暂时访问不到，原样保留」 | 同上，但只是个别条目所在的卷/目录访问不到；这些记录一条都没动 |
-| 升级后显示「未做完整性校验」 | 该来源没有校验清单（ffmpeg 镜像）；yt-dlp 与 node 会显示「已校验 SHA-256」 |
+| 升级后显示「未做完整性校验」 | 该来源没有校验清单（ffmpeg 镜像、gallery-dl Codeberg 资产）；yt-dlp 与 node 会显示「已校验 SHA-256」 |
 | 升级报「下载的文件没通过完整性校验」 | 下载到的文件与官方清单的 SHA-256 不一致，在用的旧文件没动；重试一次，仍不一致就别升级 |
 | 升级报「没法校验下载的文件」 | 清单取不到（代理、网络、清单里没这一项），**不是文件有问题**；先看代理或过一会儿再试 |
 | 升级 yt-dlp 提示命令前缀无法替换 | `ytdlp_cmd` 首段是解释器（python -m yt_dlp 等），自动升级已拒绝；手动替换 |
@@ -573,7 +574,7 @@ FFmpeg 的实际选择顺序是：手填且存在的路径 → 项目内 `bin/ff
 - 缩略图和图片预览先写独立临时文件再 rename，临时名带序号；并发首发不能交叉写坏缓存。
 - 写接口有 `X-nagi` 头、Origin 和 body 上限约束。
 - 会起子进程或发外部请求的 **GET** 也要闸：`/api/env?force=1` 与 `/api/updates` 都要求 `X-nagi`（前端 `api()` 每个请求都带，扩展只打 `/api/ping`）。`/api/thumb` 与 `/api/images/thumb` 是 `<img src>` 用的，带不了头，改用**能力令牌**：`/api/images/thumb` 要求会话真实存在且 `u` 在这次扫描写下的 `_items.json` 白名单里。
-- 升级链路在**运行下载来的二进制之前**先比 SHA-256（yt-dlp 的 `SHA2-256SUMS`、nodejs.org 的 `SHASUMS256.txt`），不匹配中止、在用文件不动；没有校验清单的来源照实记成「未做完整性校验」，不许冒充已校验。清单地址必须与下载地址**同目录同版本**。失败分两种话术：「没法校验」与「没通过完整性校验」，前者不是篡改证据。
+- 升级与缺失安装共用同一条链路：在**运行下载来的二进制之前**先比 SHA-256（yt-dlp 的 `SHA2-256SUMS`、nodejs.org 的 `SHASUMS256.txt`），不匹配中止、在用文件不动；没有校验清单的来源（ffmpeg 镜像、gallery-dl）照实记成「未做完整性校验」，不许冒充已校验。清单地址必须与下载地址**同目录同版本**。失败分两种话术：「没法校验」与「没通过完整性校验」，前者不是篡改证据。首次安装只落项目 `bin/`，失败按「有备份换回、无备份删除」回滚，绝不替换系统 PATH 程序。
 - cookie 文件、浏览器 Profile、日志和媒体文件不得外发。
 - 清理接口只接受扫描器真正会列出的临时文件类型，不接受调用方传入整个 `data/`。
 - `data/tmp/updates`（升级暂存）与 `data/tmp/bgutil-pot`（BotGuard 快照）是受保护目录：扫描器把整个 `data/tmp` 当一项报出来，整目录清理不碰它们；受保护目录下的任意文件子路径同样拒绝。`updates` 由 `sweepStaleStages` 在确认「这个组件没在升级」时才清。

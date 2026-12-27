@@ -33,15 +33,17 @@ Nagi 是一个面向 Windows 的本地便携式音视频与图文抓取工具（
 
 ## 准备外部工具（`bin/`）
 
-源码仓库不包含大体积第三方二进制文件。首次运行前，请将以下工具放入项目根目录的 `bin/` 文件夹中：
+源码仓库不包含大体积第三方二进制文件。程序内「设置 → 维护 → 环境与更新」提供缺失工具的下载安装入口，点击「检查更新」或「下载」即可从官方发布页获取当前版本并放入 `bin/`；也可按表自行放置：
 
 | 文件/目录 | 用途 | 获取方式 |
 |---|---|---|
-| `bin/yt-dlp/yt-dlp.exe` | 视频/音频/直播解析与下载 | [yt-dlp Releases](https://github.com/yt-dlp/yt-dlp/releases) |
-| `bin/ffmpeg.exe`、`bin/ffprobe.exe` | 混流、转封装、直播录制与时长探测 | [FFmpeg Windows Builds](https://www.gyan.dev/ffmpeg/builds/) |
-| `bin/gallery-dl.exe` | 图文帖识别与下载 | [gallery-dl Releases](https://github.com/mikf/gallery-dl/releases) |
-| `bin/node.exe` | YouTube JS 求解运行环境（可选） | [Node.js](https://nodejs.org/) |
-| `bin/bgutil-pot.exe` | PO Token 辅助组件（可选） | 对应项目 Releases |
+| `bin/yt-dlp/yt-dlp.exe` | 视频/音频/直播解析与下载 | [yt-dlp Releases](https://github.com/yt-dlp/yt-dlp/releases)（SHA-256 校验） |
+| `bin/ffmpeg.exe`、`bin/ffprobe.exe` | 混流、转封装、直播录制与时长探测 | [FFmpeg Windows Builds](https://www.gyan.dev/ffmpeg/builds/)（该镜像无校验清单） |
+| `bin/gallery-dl.exe` | 图文帖识别与下载 | [gallery-dl Releases（Codeberg）](https://codeberg.org/mikf/gallery-dl/releases)；GitHub 仓库只发源码 |
+| `bin/node.exe` | YouTube JS 求解运行环境（可选） | [Node.js](https://nodejs.org/)（SHA-256 校验） |
+| `bin/bgutil-pot.exe` | PO Token 辅助组件（可选） | 对应项目 Releases（资产名不固定，需手动放置） |
+
+下载安装只写入项目目录内的固定落点，不会替换系统 PATH 中已有的程序；`yt-dlp`、`node` 会先比对官方 SHA-256 清单，其余来源没有稳定清单时如实标注「未做完整性校验」。
 
 以上外部工具由各自项目维护并遵循其原有开源协议；本仓库不包含、也不重新分发这些二进制文件。`extension/` 沿用上游 MIT 许可（见 `extension/LICENSE`）。
 
