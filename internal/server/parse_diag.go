@@ -171,6 +171,34 @@ func (s *Server) handleParse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 抖音图文帖在 /video/<id> 形态下也常见（网页地址栏与 modal_id 折规范后
+	// 都是 /video/）。yt-dlp 会把它的背景音乐 mp3 当视频解析「成功」，于是永远
+	// 进不了图片通道。先问一次详情接口：images 非空就是图文，直接给勾选器或
+	// no_video 提示；详情接口失败（cookies/网络）不阻断正常视频探测。
+	if gallerydl.DouyinPost(u) && !gallerydl.DouyinNote(u) {
+		started := time.Now()
+		ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+		sc, err := scanPost(ctx, u, settings)
+		cancel()
+		if r.Context().Err() != nil {
+			return
+		}
+		if err == nil && sc.PureImages && len(sc.Items) > 0 {
+			if body.AcceptImages && !body.Playlist {
+				writeImagePicker(w, u, sc, time.Since(started))
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{
+				"ok": false, "code": "no_video", "kind": "notice",
+				"error": "未找到视频 · 已改为识别图片", "advice": adviceImageScan,
+			})
+			return
+		}
+		if err != nil {
+			log.Printf("抖音图文预判失败 %s：%v", redactURL(u), err)
+		}
+	}
+
 	// 仅取材页接收图片；预扫和视频探测都跟随请求取消。
 	var images gallerydl.Result
 	var scanTime time.Duration
