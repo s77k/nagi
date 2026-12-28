@@ -162,6 +162,7 @@ go build -trimpath -ldflags "-s -w -H=windowsgui" -o nagi.exe .
 - **P-14** 抖音点播详情接口 403 修复（2026-12-27）：根因是抖音 `aweme/v1/web/aweme/detail/` 前的 ArgusSecurityPlugin 要求精确小写请求头 `x-tt-argus: 1` 与 `uifid: <cookie UIFID/UIFID_TEMP>`，而 yt-dlp 的 urllib 栈把头名规范成 `X-Tt-Argus`，被网关判成 `Signature Not Found`。新增项目自带 yt-dlp 插件 `plugins/douyin-argus/yt_dlp_plugins/extractor/douyin_argus.py`（私有子类覆盖 `DouyinIE`，用 `http.client` 发送原始小写头；`baseArgs` 仅对 `site == "douyin"` 传 `--plugin-dirs`）。该问题只属于抖音，不改其它站点或全局请求头。插件失败（cookies 缺失/过期或其它 HTTP 状态）时保持既有 `Fresh cookies` / 原始报错分类，抖音处置话术改为提示补含 `UIFID` 的 cookies，仍失败再用扩展「发给 nagi 下载」。
 - **P-15** Twitch 直播卡片规范化：`BuildPreview` 的平台显示名改用 `cookies` 站点表的显示名（`TwitchStream` → `Twitch`，与自研直播的站点口径一致，未识别站点才回退提取器键）；`CheckWindow` 识别 `twitch:stream`/`TwitchStream`，按 Twitch「从开头」走本场回放（VOD）的语义给出可回溯结论与提示，不再套用 YouTube 式 HLS 序号判据（Twitch 清单序号从开播累计，会被误判成开头已滚出）；前端录制起点提示按 Twitch 回放语义显示；`RequeueLive` 重建续录任务时补齐 `platform`、`published`、`thumbnail`、`duration`、`live_cap`、`live_status`、`window` 等元数据，第二段录制卡与素材库条目不再丢平台/封面。
 - **P-16** 缺失工具的程序内下载安装（2026-12-27）：`resolveLatest` 统一检查与直接下载的版本/地址解析；`gallery-dl` 加入组件列表，tag 从 Codeberg `releases/latest` 跳转取得（GitHub 仓库只发源码），展示版本去掉 `v` 前缀。组件缺失时页面显示「未安装」与「下载」按钮，不必先点「检查更新」，后端现查同版本地址后复用下载、SHA-256 校验、落位、复验与回滚链路；`planUpdateTargets` 区分「替换项目内已有文件」与「首次安装到项目 `bin/`」，拒绝替换系统 PATH 程序与解释器型自定义 `yt-dlp` 命令；`placeFiles` / `restoreFiles` 支持无 `.bak` 的首次安装回滚；安装完成后前端自动刷新自检与环境状态。`bgutil-pot` 因资产名不固定仍需手动放置。
+- **P-17** 抖音图文帖识别与取图（2026-12-28）：根因是 `gallery-dl` 1.32.21 没有抖音提取器、`yt-dlp` 的 `DouyinIE` 对 `media_type=2` 图文帖只把 `video.play_addr` 的 `.mp3` 背景音乐当视频吐出（或对 `/note/<id>` 报 `Unsupported URL`），正文图在详情接口 `aweme_detail.images` 里。新增 `internal/gallerydl/douyin.go`：帖子级门槛 `/note/<id>`、`/video/<id>`，按 `plugins/douyin-argus` 同一套协议请求 `aweme/v1/web/aweme/detail/`（Go 的 `Header.Set` 会规范化头名，必须直接写 `req.Header["x-tt-argus"]` 与 `["uifid"]` 小写键），把 `images[].url_list` 优先挑 jpeg 直链与宽高折成图片通道 `Result`，不依赖 `bin/gallery-dl.exe`；`errorsx.KnownImageOnly` 短路 `/note/<id>`、`ImageCapable` 纳入 `douyin.com`，`/api/parse` 直接提示「已改为识别图片」，`/api/images/scan` 门槛与文案同步放行。实测 `https://www.douyin.com/note/7721336434518725499` 抽出 2 张 jpeg（2166×2160、2160×2876），直链带本站 cookies 下载 HTTP 200 / `image/jpeg`。
 
 **W · 窗口、进程与退出**
 
@@ -387,6 +388,7 @@ FFmpeg 的实际选择顺序是：手填且存在的路径 → 项目内 `bin/ff
 | FFmpeg 自检显示正常但任务失败 | `internal/envcheck/envcheck.go` 是否只检查 `config.FfmpegExe`，以及 `diskcache.go` 缓存代际 |
 | 视频/直播启动即报保存目录错误 | `internal/engine/run.go` 的启动前检查与错误码 `output_dir` |
 | 抖音点播反复报 `Fresh cookies` / 403 | 先确认 `plugins/douyin-argus` 存在且 cookies 含 `UIFID`；细节见 §11 抖音条目与 `internal/server/parse_diag.go` |
+| 抖音图文帖只抓到音频 / 报 `Unsupported URL` | `/note/<id>` 走 `errorsx.KnownImageOnly` 短路进图片勾选器；`/video/<id>` 图文帖由 `errorsx.ImageCapable` 改道扫图；抽取实现在 `internal/gallerydl/douyin.go`，403 说明 cookies 缺 `UIFID` |
 | Twitch 直播卡片平台名/起点提示/第二段丢平台 | `internal/ytdlp/ytdlp.go` 的 `platformLabel`、`CheckWindow` Twitch 分支；`internal/engine/engine.go` 的 `RequeueLive` |
 | 扩展按钮点击后没有任务 | `extension/popup.js`、`extension/background.js`、`internal/server/handoff.go`；先看桌面端是否收到请求 |
 | 扩展休眠后媒体地址查不到 | `extension/background.js` 的 `chrome.storage.session` 恢复顺序（`restored.then`） |
@@ -704,7 +706,7 @@ FFmpeg 的实际选择顺序是：手填且存在的路径 → 项目内 `bin/ff
 9. **确认改动前先备份。** 大改前导出 patch；`git bundle` 不包含工作区未提交修改。
 10. **确认不要重做已撤销功能。** 查 §10 和 `git log`，不要从旧提交捡回被用户明确拒绝的方案。
 
-抖音点播的 `Fresh cookies` + HTTP 403（2026-12-27 复核）：根因不是链接或 cookies 缺失，而是抖音详情接口前的 ArgusSecurityPlugin 要求小写请求头 `x-tt-argus: 1` 与 `uifid`（取 cookies 里的 `UIFID`/`UIFID_TEMP`），且网关对头名大小写敏感；yt-dlp 用 urllib 发出的 `X-Tt-Argus` 会被拒成 `Signature Not Found`。现由项目自带插件 `plugins/douyin-argus` 用 `http.client` 保留小写头并仅对抖音站点挂载（`--plugin-dirs` 只在 `site == "douyin"` 传入；该问题只属于抖音，不改其它站点）。实测 `yt-dlp 2026.11.23` + 现有 `data/cookies/douyin.txt` 可解析 `douyin.com/video/7696107398611717403` 并拿到 84 个格式，CDN Range 请求 206。若仍报 `Fresh cookies`，先补含 `UIFID` 的抖音 cookies（浏览器打开/登录 douyin.com 后用扩展「发送全部 cookie」）；仍失败时用扩展「发给 nagi 下载」抓页面直链。插件自带的 `http.client` 只支持直连或 HTTP 代理隧道，SOCKS 代理下会退回直连；抖音直播走 `douyinLive` 内置取流，不依赖该插件。
+抖音点播的 `Fresh cookies` + HTTP 403（2026-12-27 复核）：根因不是链接或 cookies 缺失，而是抖音详情接口前的 ArgusSecurityPlugin 要求小写请求头 `x-tt-argus: 1` 与 `uifid`（取 cookies 里的 `UIFID`/`UIFID_TEMP`），且网关对头名大小写敏感；yt-dlp 用 urllib 发出的 `X-Tt-Argus` 会被拒成 `Signature Not Found`。现由项目自带插件 `plugins/douyin-argus` 用 `http.client` 保留小写头并仅对抖音站点挂载（`--plugin-dirs` 只在 `site == "douyin"` 传入；该问题只属于抖音，不改其它站点）。实测 `yt-dlp 2026.11.23` + 现有 `data/cookies/douyin.txt` 可解析 `douyin.com/video/7696107398611717403` 并拿到 84 个格式，CDN Range 请求 206。若仍报 `Fresh cookies`，先补含 `UIFID` 的抖音 cookies（浏览器打开/登录 douyin.com 后用扩展「发送全部 cookie」）；仍失败时用扩展「发给 nagi 下载」抓页面直链。插件自带的 `http.client` 只支持直连或 HTTP 代理隧道，SOCKS 代理下会退回直连；抖音直播走 `douyinLive` 内置取流，不依赖该插件。抖音图文帖（`/note/<id>`，`media_type=2`）不走 yt-dlp——后者只吐 `video.play_addr` 的背景音乐 mp3 或报 `Unsupported URL`——由 `internal/gallerydl/douyin.go` 用同一套小写头请求详情接口取 `aweme_detail.images` 进图片勾选器（P-17）。
 
 ---
 
