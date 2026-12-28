@@ -32,8 +32,9 @@ var (
 	reYTEmbed = regexp.MustCompile(`^/(?:embed|v)/([A-Za-z0-9_-]{11})(?:/|$)`)
 	// niconico：nico.ms/<id> 是官方短域，sm/so/ar/nm 是投稿、lv 是生放送。
 	reNicoShort = regexp.MustCompile(`^/((?:sm|so|ar|nm|lv)[0-9]+)/?$`)
-	// 抖音：iesdouyin 分享页 /share/video/<id> 与主站 /video/<id> 等价。
-	reIesDouyin = regexp.MustCompile(`^/share/video/([0-9]+)`)
+	// 抖音：iesdouyin 分享页 /share/video/<id> 与主站 /video/<id> 等价；
+	// /share/note/<id> 与 /share/slides/<id> 实测 302 到主站 /note/<id>（图文帖）。
+	reIesDouyin = regexp.MustCompile(`^/share/(video|note|slides)/([0-9]+)`)
 )
 
 // CanonicalURL 把站点自己的页面壳地址、镜像域与官方短域折回可解析的规范形态；
@@ -136,7 +137,11 @@ func foldSiteURL(host string, u *url.URL) (string, bool) {
 		return "", false
 	case host == "iesdouyin.com", host == "www.iesdouyin.com":
 		if m := reIesDouyin.FindStringSubmatch(path); m != nil {
-			return "https://www.douyin.com/video/" + m[1], true
+			kind := "video"
+			if m[1] == "note" || m[1] == "slides" {
+				kind = "note"
+			}
+			return "https://www.douyin.com/" + kind + "/" + m[2], true
 		}
 		return "", false
 	case host == "m.twitch.tv":
@@ -151,7 +156,7 @@ var (
 	reIDYT     = regexp.MustCompile(`(?:v=|youtu\.be/|/shorts/|/live/|/embed/)([A-Za-z0-9_-]{11})`)
 	reIDNico   = regexp.MustCompile(`/(?:watch|live)/((?:sm|ar|so|lv|nm)\d+)`)
 	reIDNicoMS = regexp.MustCompile(`nico\.ms/((?:sm|ar|so|lv|nm)\d+)`)
-	reIDDouyin = regexp.MustCompile(`(?:/video/|modal_id=)(\d{15,})`)
+	reIDDouyin = regexp.MustCompile(`(?:/(?:video|note|music)/|modal_id=)(\d{15,})`)
 	reIDIG     = regexp.MustCompile(`instagram\.com/(?:[A-Za-z0-9_.]+/)?(?:p|reel|reels|tv|share)/([A-Za-z0-9_-]+)`)
 	reIDX      = regexp.MustCompile(`(?:x|twitter)\.com/(?:i/web/|i/)?(?:[A-Za-z0-9_]{1,20}/)?status(?:es)?/(\d+)`)
 	reIDTikTok = regexp.MustCompile(`tiktok\.com/(?:@[^/]+/)?(?:video|photo)/(\d+)`)
