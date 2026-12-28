@@ -48,6 +48,9 @@ var (
 	igPostRe   = regexp.MustCompile(`^https?://(?:www\.)?instagram\.com/(?:[A-Za-z0-9_.]+/)?(p|reel|tv|share)/[A-Za-z0-9_-]+/?($|\?)`)
 	xPostRe    = regexp.MustCompile(`^https?://(?:(?:www|mobile|m)\.)?(?:x|twitter)\.com/(?:(?:[A-Za-z0-9_]{1,20}|i)/status(?:es)?|i/web/status(?:es)?)/[0-9]+(?:/(?:photo|video)/[0-9]+)?/?($|\?)`)
 	biliPostRe = regexp.MustCompile(`^https?://(?:(?:www|m)\.)?bilibili\.com/(opus/[0-9]+|read/cv[0-9]+)/?($|\?)`)
+	// TikTok 的图集帖是 /@user/photo/<id>（yt-dlp 2026.11.23 只认 /video/，
+	// gallery-dl 有 TiktokPostExtractor 专门处理 photo 帖）；视频帖不能走这里。
+	ttPhotoRe = regexp.MustCompile(`^https?://(?:www\.|m\.)?tiktok\.com/@[A-Za-z0-9_.-]+/photo/[0-9]+/?($|\?)`)
 )
 
 // Canonical 折平页面壳与镜像域（纯改写不联网）：与 /api/parse、/api/tasks 共用
@@ -61,7 +64,7 @@ func Canonical(raw string) string { return ytdlp.CanonicalURL(raw) }
 // 上层回复"可能是视频帖"，比一口回绝更说得清。
 func Scannable(raw string) bool {
 	u := strings.TrimSpace(raw)
-	return igPostRe.MatchString(u) || xPostRe.MatchString(u) || biliPostRe.MatchString(u) || douyinPostRe.MatchString(u)
+	return igPostRe.MatchString(u) || xPostRe.MatchString(u) || biliPostRe.MatchString(u) || douyinPostRe.MatchString(u) || ttPhotoRe.MatchString(u)
 }
 
 // Result 是一次 -j 抽取的结果：标题喂给勾选器与存图文件夹，Items 是原样 CDN
