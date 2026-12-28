@@ -78,6 +78,8 @@ func TestScannableGates(t *testing.T) {
 		"https://www.bilibili.com/opus/1224559768153096199/",
 		"https://www.bilibili.com/read/cv1234567",
 		"https://m.bilibili.com/opus/1224559768153096199",
+		"https://www.douyin.com/note/7721336434518725499",
+		"https://www.douyin.com/video/7696107398611717403",
 	}
 	no := []string{
 		"instagram.com/p/DRejTnnk6Yn/",                         // 无 scheme：ValidateURL 那层就拦，这里也不认
