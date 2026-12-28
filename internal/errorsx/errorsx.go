@@ -427,6 +427,10 @@ func KnownImageOnly(rawURL string) bool {
 		// 不能一律跳过视频探测。
 		id := strings.TrimRight(strings.TrimPrefix(path, "/note/"), "/")
 		return id != "" && id != path && isDigits(id)
+	case hostUnder(host, "tiktok.com"):
+		// TikTok 图集帖 /@user/photo/<id>：yt-dlp 只认 /video/，图片由
+		// gallery-dl 的 TiktokPostExtractor 处理；/video/ 照旧走视频探测。
+		return strings.Contains(path, "/photo/")
 	}
 	return false
 }
@@ -437,7 +441,10 @@ func ImageCapable(rawURL string) bool {
 	if KnownImageOnly(rawURL) {
 		return true
 	}
-	host, _ := splitURL(rawURL)
+	host, path := splitURL(rawURL)
+	if hostUnder(host, "tiktok.com") {
+		return strings.Contains(path, "/photo/")
+	}
 	for _, h := range []string{"instagram.com", "instagr.am", "x.com", "twitter.com", "douyin.com"} {
 		if host == h || strings.HasSuffix(host, "."+h) {
 			return true
