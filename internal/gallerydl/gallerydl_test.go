@@ -80,19 +80,24 @@ func TestScannableGates(t *testing.T) {
 		"https://m.bilibili.com/opus/1224559768153096199",
 		"https://www.douyin.com/note/7721336434518725499",
 		"https://www.douyin.com/video/7696107398611717403",
+		"https://www.tiktok.com/@someone/photo/7423456789012345678",
 	}
 	no := []string{
-		"instagram.com/p/DRejTnnk6Yn/",                         // 无 scheme：ValidateURL 那层就拦，这里也不认
-		"https://www.instagram.com/aoki_hina_official/",        // 主页：整账号会倒进来
-		"https://www.instagram.com/share/",                     // 缺短码
-		"https://x.com/aoki__hina/media",                       // 时间线同理
-		"https://x.com/i/spaces/1mdrEyrzjRKokb",                // Space 走直播通道
-		"https://x.com/aoki__hina/status/abc",                  // 推文号不是数字
-		"https://www.bilibili.com/video/BV1fXsn69EFe/",         // 视频走 yt-dlp
-		"https://www.bilibili.com/",                            // 主页：11-22 审查抓到可选分组放行
-		"https://www.bilibili.com/?spm_id_from=333.1007",       // 主页带 query 同理
-		"https://instagram.com.evil.example/p/DRejTnnk6Yn/",    // 仿冒域
-		"https://www.instagram.com/p/DRejTnnk6Yn/../../repos/", // 杂质路径
+		"instagram.com/p/DRejTnnk6Yn/",                              // 无 scheme：ValidateURL 那层就拦，这里也不认
+		"https://www.instagram.com/aoki_hina_official/",             // 主页：整账号会倒进来
+		"https://www.instagram.com/share/",                          // 缺短码
+		"https://x.com/aoki__hina/media",                            // 时间线同理
+		"https://x.com/i/spaces/1mdrEyrzjRKokb",                     // Space 走直播通道
+		"https://x.com/aoki__hina/status/abc",                       // 推文号不是数字
+		"https://www.bilibili.com/video/BV1fXsn69EFe/",              // 视频走 yt-dlp
+		"https://www.bilibili.com/",                                 // 主页：11-22 审查抓到可选分组放行
+		"https://www.bilibili.com/?spm_id_from=333.1007",            // 主页带 query 同理
+		"https://www.tiktok.com/@someone/video/7423456789012345678", // TikTok 视频走 yt-dlp
+		"https://www.tiktok.com/@someone",                           // 个人主页
+		"https://www.douyin.com/user/self",                          // 抖音主页
+		"https://www.douyin.com/music/7717695908791470882",          // 原声页走单音频
+		"https://instagram.com.evil.example/p/DRejTnnk6Yn/",         // 仿冒域
+		"https://www.instagram.com/p/DRejTnnk6Yn/../../repos/",      // 杂质路径
 		"", "   ",
 	}
 	for _, u := range yes {
