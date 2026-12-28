@@ -64,7 +64,8 @@ func (s *Server) handleImageScan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// 缺 gallery-dl 是安装问题，先报掉，不必为一条注定用不了的链接去联网展开短链。
-	if gallerydl.Exe() == "" {
+	// 抖音图文帖由 Go 侧详情接口直取，不依赖 gallery-dl.exe，单独放行。
+	if !gallerydl.DouyinPost(body.URL) && gallerydl.Exe() == "" {
 		writeErr(w, http.StatusServiceUnavailable,
 			"程序目录的 bin 文件夹里没有 gallery-dl.exe，图文识别用不了。到「设置 → 维护 → 环境与更新」点「检查更新」后可下载安装，或手动把它放进 bin 文件夹再试")
 		return
@@ -79,7 +80,7 @@ func (s *Server) handleImageScan(w http.ResponseWriter, r *http.Request) {
 	body.URL = gallerydl.Canonical(body.URL)
 	if !gallerydl.Scannable(body.URL) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false,
-			"error": "图文识别认这三种链接：Instagram 帖子（/p/、/reel/、/share/…）、X 帖子（/status/…）、B站图文动态（/opus/…）。主页和视频链接不归它管"})
+			"error": "图文识别认这四种链接：Instagram 帖子（/p/、/reel/、/share/…）、X 帖子（/status/…）、B站图文动态（/opus/…）、抖音图文帖（/note/…）。主页和视频链接不归它管"})
 		return
 	}
 
