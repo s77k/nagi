@@ -421,6 +421,12 @@ func KnownImageOnly(rawURL string) bool {
 			strings.HasPrefix(path, "/opus/") ||
 			strings.HasPrefix(path, "/read/") ||
 			strings.HasPrefix(path, "/dynamic/")
+	case hostUnder(host, "douyin.com"):
+		// 抖音图文帖 /note/<id>：yt-dlp 无适配器，只报 Unsupported URL，
+		// 而正文图片在详情接口 aweme_detail.images 里。/video/<id> 可能是视频，
+		// 不能一律跳过视频探测。
+		id := strings.TrimRight(strings.TrimPrefix(path, "/note/"), "/")
+		return id != "" && id != path && isDigits(id)
 	}
 	return false
 }
@@ -432,7 +438,7 @@ func ImageCapable(rawURL string) bool {
 		return true
 	}
 	host, _ := splitURL(rawURL)
-	for _, h := range []string{"instagram.com", "instagr.am", "x.com", "twitter.com"} {
+	for _, h := range []string{"instagram.com", "instagr.am", "x.com", "twitter.com", "douyin.com"} {
 		if host == h || strings.HasSuffix(host, "."+h) {
 			return true
 		}
