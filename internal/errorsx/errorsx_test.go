@@ -150,6 +150,7 @@ func TestKnownImageOnly(t *testing.T) {
 		"https://t.bilibili.com/98765432109876543",
 		"https://www.bilibili.com/read/cv12345",
 		"https://www.douyin.com/note/7721336434518725499?previous_page=web_code_link",
+		"https://www.tiktok.com/@someone/photo/7423456789012345678",
 	}
 	for _, u := range yes {
 		if !KnownImageOnly(u) {
@@ -161,6 +162,7 @@ func TestKnownImageOnly(t *testing.T) {
 		"https://www.youtube.com/watch?v=NW_Lhr1E05M",
 		"https://x.com/chiharu_okr/status/2114692026306646175",
 		"https://www.douyin.com/video/7696107398611717403",
+		"https://www.tiktok.com/@someone/video/7423456789012345678",
 	}
 	for _, u := range no {
 		if KnownImageOnly(u) {
