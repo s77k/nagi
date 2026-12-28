@@ -762,6 +762,11 @@ func BuildPreview(info map[string]any, sourceURL string) *model.Preview {
 	p.Availability = textutil.AnyString(info["availability"])
 	p.LiveCap = cookies.LiveOf(sourceURL)
 	p.Formats = BuildFormats(info["formats"])
+	if len(p.Formats) == 0 && textutil.AnyString(info["url"]) != "" {
+		// 单格式 info（如抖音原声页只给一条 mp3）没有 formats 数组；用 info
+		// 自身补一条，预览卡才有可看的档位行，Kind 也会按 vcodec/acodec 判成 audio。
+		p.Formats = BuildFormats([]any{info})
+	}
 	if n, ok := toInt64(info["playlist_count"]); ok {
 		p.PlaylistCount = int(n)
 	} else if entries, ok := info["entries"].([]any); ok {
