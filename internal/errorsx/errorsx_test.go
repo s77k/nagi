@@ -149,6 +149,7 @@ func TestKnownImageOnly(t *testing.T) {
 		"https://www.bilibili.com/opus/1263730685932208135?spm_id_from=333.1387.0.0",
 		"https://t.bilibili.com/98765432109876543",
 		"https://www.bilibili.com/read/cv12345",
+		"https://www.douyin.com/note/7721336434518725499?previous_page=web_code_link",
 	}
 	for _, u := range yes {
 		if !KnownImageOnly(u) {
@@ -159,6 +160,7 @@ func TestKnownImageOnly(t *testing.T) {
 		"https://www.bilibili.com/video/BV1GJ411x7h7",
 		"https://www.youtube.com/watch?v=NW_Lhr1E05M",
 		"https://x.com/chiharu_okr/status/2114692026306646175",
+		"https://www.douyin.com/video/7696107398611717403",
 	}
 	for _, u := range no {
 		if KnownImageOnly(u) {
