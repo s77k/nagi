@@ -162,7 +162,7 @@ go build -trimpath -ldflags "-s -w -H=windowsgui" -o nagi.exe .
 - **P-14** 抖音点播详情接口 403 修复（2026-12-27）：根因是抖音 `aweme/v1/web/aweme/detail/` 前的 ArgusSecurityPlugin 要求精确小写请求头 `x-tt-argus: 1` 与 `uifid: <cookie UIFID/UIFID_TEMP>`，而 yt-dlp 的 urllib 栈把头名规范成 `X-Tt-Argus`，被网关判成 `Signature Not Found`。新增项目自带 yt-dlp 插件 `plugins/douyin-argus/yt_dlp_plugins/extractor/douyin_argus.py`（私有子类覆盖 `DouyinIE`，用 `http.client` 发送原始小写头；`baseArgs` 仅对 `site == "douyin"` 传 `--plugin-dirs`）。该问题只属于抖音，不改其它站点或全局请求头。插件失败（cookies 缺失/过期或其它 HTTP 状态）时保持既有 `Fresh cookies` / 原始报错分类，抖音处置话术改为提示补含 `UIFID` 的 cookies，仍失败再用扩展「发给 nagi 下载」。
 - **P-15** Twitch 直播卡片规范化：`BuildPreview` 的平台显示名改用 `cookies` 站点表的显示名（`TwitchStream` → `Twitch`，与自研直播的站点口径一致，未识别站点才回退提取器键）；`CheckWindow` 识别 `twitch:stream`/`TwitchStream`，按 Twitch「从开头」走本场回放（VOD）的语义给出可回溯结论与提示，不再套用 YouTube 式 HLS 序号判据（Twitch 清单序号从开播累计，会被误判成开头已滚出）；前端录制起点提示按 Twitch 回放语义显示；`RequeueLive` 重建续录任务时补齐 `platform`、`published`、`thumbnail`、`duration`、`live_cap`、`live_status`、`window` 等元数据，第二段录制卡与素材库条目不再丢平台/封面。
 - **P-16** 缺失工具的程序内下载安装（2026-12-27）：`resolveLatest` 统一检查与直接下载的版本/地址解析；`gallery-dl` 加入组件列表，tag 从 Codeberg `releases/latest` 跳转取得（GitHub 仓库只发源码），展示版本去掉 `v` 前缀。组件缺失时页面显示「未安装」与「下载」按钮，不必先点「检查更新」，后端现查同版本地址后复用下载、SHA-256 校验、落位、复验与回滚链路；`planUpdateTargets` 区分「替换项目内已有文件」与「首次安装到项目 `bin/`」，拒绝替换系统 PATH 程序与解释器型自定义 `yt-dlp` 命令；`placeFiles` / `restoreFiles` 支持无 `.bak` 的首次安装回滚；安装完成后前端自动刷新自检与环境状态。`bgutil-pot` 因资产名不固定仍需手动放置。
-- **P-17** 抖音图文帖识别与取图（2026-12-28）：根因是 `gallery-dl` 1.32.21 没有抖音提取器、`yt-dlp` 的 `DouyinIE` 对 `media_type=2` 图文帖只把 `video.play_addr` 的 `.mp3` 背景音乐当视频吐出（或对 `/note/<id>` 报 `Unsupported URL`），正文图在详情接口 `aweme_detail.images` 里。新增 `internal/gallerydl/douyin.go`：帖子级门槛 `/note/<id>`、`/video/<id>`，按 `plugins/douyin-argus` 同一套协议请求 `aweme/v1/web/aweme/detail/`（Go 的 `Header.Set` 会规范化头名，必须直接写 `req.Header["x-tt-argus"]` 与 `["uifid"]` 小写键），把 `images[].url_list` 优先挑 jpeg 直链与宽高折成图片通道 `Result`，不依赖 `bin/gallery-dl.exe`；`errorsx.KnownImageOnly` 短路 `/note/<id>`、`ImageCapable` 纳入 `douyin.com`，`/api/parse` 直接提示「已改为识别图片」，`/api/images/scan` 门槛与文案同步放行。实测 `https://www.douyin.com/note/7721336434518725499` 抽出 2 张 jpeg（2166×2160、2160×2876），直链带本站 cookies 下载 HTTP 200 / `image/jpeg`。**同日追加 `/video/<id>` 形态**：网页地址栏与 `modal_id` 折规范后都是 `/video/`，yt-dlp 对它会“解析成功”并只产出背景音乐 mp3（实测成品为 29 秒 `.mp3`）；`handleParse` 在 `KnownImageOnly` 之后、Instagram 预扫之前对 `DouyinPost && !DouyinNote` 先调 `scanPost` 做图文预判，`PureImages` 时 `AcceptImages` 直接进勾选器、否则回 `no_video` 提示，详情接口失败则记录日志并继续正常视频探测（不阻断）。真机 `/api/parse` 对 `https://www.douyin.com/video/7721336434518725499` 返回 `ok:true`、2 张图、标题「长安安安（求关注版） · 7721336434518725499」；单测 `internal/server/douyin_parse_test.go` 覆盖图文直达、纯视频、扩展请求、预判失败四种分流。
+- **P-17** 抖音图文帖识别与取图（2026-12-28）：根因是 `gallery-dl` 1.32.21 没有抖音提取器、`yt-dlp` 的 `DouyinIE` 对 `media_type=2` 图文帖只把 `video.play_addr` 的 `.mp3` 背景音乐当视频吐出（或对 `/note/<id>` 报 `Unsupported URL`），正文图在详情接口 `aweme_detail.images` 里。新增 `internal/gallerydl/douyin.go`：帖子级门槛 `/note/<id>`、`/video/<id>`，按 `plugins/douyin-argus` 同一套协议请求 `aweme/v1/web/aweme/detail/`（Go 的 `Header.Set` 会规范化头名，必须直接写 `req.Header["x-tt-argus"]` 与 `["uifid"]` 小写键），把 `images[].url_list` 优先挑 jpeg 直链与宽高折成图片通道 `Result`，不依赖 `bin/gallery-dl.exe`；`errorsx.KnownImageOnly` 短路 `/note/<id>`、`ImageCapable` 纳入 `douyin.com`，`/api/parse` 直接提示「已改为识别图片」，`/api/images/scan` 门槛与文案同步放行。实测 `https://www.douyin.com/note/7721336434518725499` 抽出 2 张 jpeg（2166×2160、2160×2876），直链带本站 cookies 下载 HTTP 200 / `image/jpeg`。**同日追加 `/video/<id>` 形态**：网页地址栏与 `modal_id` 折规范后都是 `/video/`，yt-dlp 对它会“解析成功”并只产出背景音乐 mp3（实测成品为 29 秒 `.mp3`）；`handleParse` 在 `KnownImageOnly` 之后、Instagram 预扫之前对 `DouyinPost && !DouyinNote` 先调 `scanPost` 做图文预判，`PureImages` 时 `AcceptImages` 直接进勾选器、否则回 `no_video` 提示，详情接口失败则记录日志并继续正常视频探测（不阻断）。真机 `/api/parse` 对 `https://www.douyin.com/video/7721336434518725499` 返回 `ok:true`、2 张图、标题「长安安安（求关注版） · 7721336434518725499」；单测 `internal/server/douyin_parse_test.go` 覆盖图文直达、纯视频、扩展请求、预判失败四种分流。**同日全平台识别审计补充**：① 抖音单音频 `douyin.com/music/<id>`（原声/音乐页）：yt-dlp 无适配器、页面无 `RENDER_DATA` 音乐详情，改由插件新增 `DouyinMusicIE`（普通插件提取器，不能用 override 子类改 `_VALID_URL`——yt-dlp 按基类 `DouyinIE` 的 `/video/` 分派，override 只替换方法不换匹配）请求 `/aweme/v1/web/music/detail/` 取 `music_info.play_url`，回单条 mp3 info；`DouyinNoteIE` 对 `/note/<id>` 给出「走图片通道」的明确 expected 错误；② `BuildPreview` 在 `formats` 为空且 info 自带 `url` 时用 `info` 自身补一条格式（Kind 按 `vcodec/acodec` 判出 `audio`），否则原声页预览卡没有档位行；③ `CanonicalURL` 把 `iesdouyin.com/share/note|slides/<id>` 折成主站 `/note/<id>`（实测 302 目标），`ExternalIDOf` 认 `/note/`、`/music/`；④ TikTok 图集 `tiktok.com/@user/photo/<id>`：yt-dlp 只认 `/video/`，gallery-dl 有 `TiktokPostExtractor`，`KnownImageOnly` / `ImageCapable` 精确到 `/photo/`、`gallerydl.Scannable` 放行 `ttPhotoRe`，视频帖与主页照旧不放行；⑤ 真机 `/api/parse` 验证：`music/7717695908791470882` → `ok:true` 预览（抖音、29 秒、1 条 `audio` 档、presets `best/audio`），`video/7721336434518725499` → 2 张图，`note/...` 与 `iesdouyin.com/share/note/...` → `no_video` → `/api/images/scan` 2 张图，真实视频 `video/7696107398611717403` → 84 个格式（未受影响）。
 
 **W · 窗口、进程与退出**
 
@@ -500,6 +500,7 @@ FFmpeg 的实际选择顺序是：手填且存在的路径 → 项目内 `bin/ff
 ### 7.6 图片通道
 
 - gallery-dl 以 `-j` 输出的三元组解析图片清单；遇元数据数量不一致、序号不连续、明确视频扩展名、`is_video`、`media_type=2`、`video_url` 或异常输出时，不能判定为纯图。
+- 不是所有图文都经 `gallery-dl.exe`：抖音图文（`/note/`、`/video/` 图文）由 `scanDouyin` 直连详情接口取 `aweme_detail.images`（不依赖 `bin/gallery-dl.exe`，缺它也能扫）；抖音原声页（`/music/<id>`）是单音频，由插件 `DouyinMusicIE` 交 yt-dlp，不进图片通道。`Scannable` 对 TikTok 只放 `/photo/`，`/video/` 留给 yt-dlp。
 - `writeImagePicker` 是 Instagram 快路径、常规扫描和视频探测复用图文结果时的公共响应出口。
 - 缩略图地址经 `gallerydl.ThumbURL` 降档；原图地址单独放在 `full` 字段。预览和正式下载都不能把缩略图当原图。
 - `writeImagePicker` 写会话时同时落下 `_src.txt`（源页面）与 `_items.json`（这次扫描列出的缩略图与原图地址）。`/api/images/thumb` 只服务白名单内的地址；会话不存在或地址不在清单里分别回 404 / 403。
@@ -580,6 +581,38 @@ FFmpeg 的实际选择顺序是：手填且存在的路径 → 项目内 `bin/ff
 - cookie 文件、浏览器 Profile、日志和媒体文件不得外发。
 - 清理接口只接受扫描器真正会列出的临时文件类型，不接受调用方传入整个 `data/`。
 - `data/tmp/updates`（升级暂存）与 `data/tmp/bgutil-pot`（BotGuard 快照）是受保护目录：扫描器把整个 `data/tmp` 当一项报出来，整目录清理不碰它们；受保护目录下的任意文件子路径同样拒绝。`updates` 由 `sweepStaleStages` 在确认「这个组件没在升级」时才清。
+
+### 7.13 全平台识别路径矩阵（2026-12-28 审计）
+
+按「链接形态 → 归类 → 处理路径」核对过一遍；只补上面 P-17 列出的缺口，既有路径不改。主页 / 时间线 / 合集一律不自动展开（一次粘贴倒几千条），由 `Scannable` 与 `KnownImageOnly` 拦在门外。
+
+| 平台 | 链接形态 | 归类 | 处理路径 |
+|---|---|---|---|
+| 抖音 | `/video/<id>`（普通 aweme） | 视频 | yt-dlp + `plugins/douyin-argus` |
+| 抖音 | `/video/<id>`（`media_type=2` 图文） | 图文 | `handleParse` 预判 `scanDouyin` → 勾选器；`/api/images/scan` 同源 |
+| 抖音 | `/note/<id>`、`iesdouyin.com/share/note/<id>`、`/share/slides/<id>` | 图文 | `KnownImageOnly` 短路 → `no_video` → `/api/images/scan` → `scanDouyin` |
+| 抖音 | `/music/<id>`（原声/音乐页） | 单音频 | 插件 `DouyinMusicIE` → 单条 mp3 info → 预览（`audio` 档）→ yt-dlp 下载 |
+| 抖音 | `live.douyin.com/<rid>`、短链展开到它 | 直播 | 自研 `douyin.Fetch`（`nativeLive` 先于 yt-dlp） |
+| 抖音 | `user/self?modal_id=`、任意 `?modal_id=` | 视频/图文 | `CanonicalURL` 折 `/video/<id>` 后走上面三行 |
+| 抖音 | `v.douyin.com/<code>` | 不定 | 短链展开 → 规范地址 → 按结果归类 |
+| X | `/<user>/status/<id>`、`/i/web/status/<id>`、`/photo/N` | 视频/图文 | yt-dlp；图文走 `ImageCapable`/`Scannable`；`/i/spaces/`、`/i/broadcasts/` 不当图页 |
+| X | `/i/spaces/<id>` | 直播/回放 | yt-dlp（`twitter:spaces`） |
+| Instagram | `/p/`、`/reel/`、`/tv/`、`/share/`、用户名层、镜像域 | 图文/视频 | 12 秒预扫 → 纯图勾选器；否则视频探测；`/reel/`、`/tv/` 只走视频 |
+| B站 | `/video/BV…`、`/video/av…`、番剧 | 视频 | yt-dlp（直播另有 PCDN/fmp4 过滤） |
+| B站 | `/opus/…`、`/read/cv…`、`/dynamic/…`、`t.bilibili.com/<id>` | 图文 | `KnownImageOnly` → gallery-dl |
+| B站 | `live.bilibili.com/<room>` | 直播 | yt-dlp 直播 + `LiveSelector` |
+| YouTube | `watch?v=`、`youtu.be`、`/shorts/`、`/embed/`、`/v/`、`m.`/`music.` 镜像 | 视频 | yt-dlp（`compatBest` 只对 YouTube/X） |
+| YouTube | `/live/<id>`、`/@channel/live` | 直播 | yt-dlp（DVR 能力来自站点表） |
+| TikTok | `/@user/video/<id>` | 视频 | yt-dlp |
+| TikTok | `/@user/photo/<id>` | 图文 | `KnownImageOnly` → gallery-dl `TiktokPostExtractor` |
+| TikTok | `/@user/live` | 直播 | 自研 `tiktok.Fetch`；`/video/` 不被误判成图 |
+| Twitch | `/<channel>`、`/videos/<id>`、`clips.twitch.tv/<slug>` | 直播/回放/片段 | yt-dlp；`IsLiveURL` 只认频道页 |
+| niconico | `/watch/sm…`、`nico.ms/sm…` | 视频 | yt-dlp |
+| niconico | `live.nicovideo.jp/watch/lv…`、`nico.ms/lv…` | 直播/回放 | yt-dlp（分轨清单走 `liveTracksArgs`） |
+| radiko | `#!/ts/…`、`/share/?sid=&t=` | 电台直播/回放 | yt-dlp；`/share/` 折 `/#!/ts/` |
+| 各站短链 | `t.co`、`b23.tv`、`v.douyin.com`、`vm/vt.tiktok.com`、`tiktok.com/t/` | — | `internal/server/shortlink.go` 白名单展开（≤6 跳、每跳内网校验） |
+
+审计确认的行为边界（有意不支持的）：抖音 `collection/<id>`、`user/<id>` 主页，Instagram `stories`，TikTok 个人主页，X 长文 `/article/`——统一落到普通解析错误，不乱抓；批量入队 `POST /api/tasks/batch` 仍直接按 yt-dlp 处理，不自动转图片通道（与单条解析 `/api/parse` 的自动分流不同，属既有边界）。
 
 ---
 
