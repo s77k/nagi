@@ -95,9 +95,12 @@ func TestCanonicalURLSiteVariants(t *testing.T) {
 		// niconico：nico.ms 官方短域（投稿 / 生放送）
 		"https://nico.ms/sm9":         "https://www.nicovideo.jp/watch/sm9",
 		"https://nico.ms/lv351628819": "https://live.nicovideo.jp/watch/lv351628819",
-		// 抖音：iesdouyin 分享页
-		"https://www.iesdouyin.com/share/video/7700104667904199936": "https://www.douyin.com/video/7700104667904199936",
-		"https://v.douyin.com/abc123/":                              "https://v.douyin.com/abc123/",
+		// 抖音：iesdouyin 分享页（视频 / 图文 / 图集）
+		"https://www.iesdouyin.com/share/video/7700104667904199936":  "https://www.douyin.com/video/7700104667904199936",
+		"https://www.iesdouyin.com/share/note/7721336434518725499":   "https://www.douyin.com/note/7721336434518725499",
+		"https://www.iesdouyin.com/share/slides/7721336434518725499": "https://www.douyin.com/note/7721336434518725499",
+		"https://www.douyin.com/music/7717695908791470882":           "https://www.douyin.com/music/7717695908791470882",
+		"https://v.douyin.com/abc123/":                               "https://v.douyin.com/abc123/",
 		// Twitch：m 站镜像
 		"https://m.twitch.tv/shroud": "https://www.twitch.tv/shroud",
 	}
@@ -120,6 +123,9 @@ func TestExternalIDOfSiteVariants(t *testing.T) {
 		"https://nico.ms/sm9":                                           "sm9",
 		"https://www.douyin.com/video/7700104667904199936":              "7700104667904199936",
 		"https://www.douyin.com/user/self?modal_id=7700104667904199936": "7700104667904199936",
+		"https://www.douyin.com/note/7721336434518725499":               "7721336434518725499",
+		"https://www.douyin.com/music/7717695908791470882":              "7717695908791470882",
+		"https://www.iesdouyin.com/share/note/7721336434518725499":      "7721336434518725499",
 		"https://www.instagram.com/p/DRejTnnk6Yn/":                      "DRejTnnk6Yn",
 		"https://www.instagram.com/share/D-cmfxvVf":                     "D-cmfxvVf",
 		"https://x.com/aoki__hina/status/2049313465358266402":           "2049313465358266402",
