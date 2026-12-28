@@ -61,7 +61,7 @@ func Canonical(raw string) string { return ytdlp.CanonicalURL(raw) }
 // 上层回复"可能是视频帖"，比一口回绝更说得清。
 func Scannable(raw string) bool {
 	u := strings.TrimSpace(raw)
-	return igPostRe.MatchString(u) || xPostRe.MatchString(u) || biliPostRe.MatchString(u)
+	return igPostRe.MatchString(u) || xPostRe.MatchString(u) || biliPostRe.MatchString(u) || douyinPostRe.MatchString(u)
 }
 
 // Result 是一次 -j 抽取的结果：标题喂给勾选器与存图文件夹，Items 是原样 CDN
@@ -99,6 +99,10 @@ func InstagramPost(raw string) bool {
 // 实测复现了 11-17 的 WinError 10061），所以直连只能剥环境，不能抄 yt-dlp 的
 // 空串招。
 func ScanContext(ctx context.Context, targetURL string, s config.Settings) (Result, error) {
+	// 抖音图文由 Go 侧详情接口直取，不依赖 gallery-dl.exe（它没有抖音提取器）。
+	if douyinPostRe.MatchString(targetURL) {
+		return scanDouyin(ctx, targetURL, s)
+	}
 	exe := Exe()
 	if exe == "" {
 		return Result{}, errors.New("bin 里没有 gallery-dl.exe")
