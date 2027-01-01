@@ -15,6 +15,11 @@ import (
 // 而图片门槛拒绝，用户就会看到一次没有后续的失败。
 var tiktokPhotoPathRe = regexp.MustCompile(`^/@[a-z0-9_.-]+/photo/[0-9]+/?$`)
 
+// douyinPostPathRe 只认抖音帖子级 /video/<id>（/note/ 另由 KnownImageOnly 覆盖）。
+// 不能按整站 douyin.com 放行：主页、直播间取不到内容会被误改成 no_video，
+// 且 probeBudget 会把它们从 240 秒压到 60 秒。
+var douyinPostPathRe = regexp.MustCompile(`^/(?:video|note)/[0-9]+/?$`)
+
 type pattern struct {
 	frag   string
 	code   string
@@ -452,7 +457,10 @@ func ImageCapable(rawURL string) bool {
 	if hostUnder(host, "tiktok.com") {
 		return tiktokPhotoPathRe.MatchString(path)
 	}
-	for _, h := range []string{"instagram.com", "instagr.am", "x.com", "twitter.com", "douyin.com"} {
+	if hostUnder(host, "douyin.com") {
+		return douyinPostPathRe.MatchString(path)
+	}
+	for _, h := range []string{"instagram.com", "instagr.am", "x.com", "twitter.com"} {
 		if host == h || strings.HasSuffix(host, "."+h) {
 			return true
 		}
