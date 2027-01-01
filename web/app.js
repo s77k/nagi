@@ -3110,10 +3110,13 @@ function renderUpdates(comps) {
     btn.addEventListener("click", async () => {
       btn.disabled = true;
       btn.dataset.pending = "1";
+      // 先置忙：若安装在下一次轮询（2s）前就结束，靠「从忙变闲」判断的收尾
+      // 刷新会漏掉，自检与顶栏就停在旧状态。
+      updatesBusy = true;
       try {
         await api("/api/updates/apply", { method: "POST", body: JSON.stringify({ name: c.name }) });
         pollUpdates();
-      } catch (e) { toast(e.message, "bad"); btn.disabled = false; delete btn.dataset.pending; }
+      } catch (e) { updatesBusy = false; toast(e.message, "bad"); btn.disabled = false; delete btn.dataset.pending; }
     });
     row.append(btn);
     box.append(row);
