@@ -64,3 +64,59 @@ func TestConcurrentImageDownloadsDoNotReuseNumbers(t *testing.T) {
 		t.Fatalf("并发保存的编号应互不相同且从 001、002 排起，实际 %v（文件 %v）", nums, dests)
 	}
 }
+
+// 不同标题夹的图片保存不能互相阻塞：编号预留的锁若把整段 saveImages（含网络
+// 下载）包住，两个毫不相干的帖子也会被串行化。这里让第一个请求卡在下载里，
+// 第二个不同标题的请求必须能在它释放前完成。
+func TestImageDownloadsInDifferentFoldersDoNotSerialize(t *testing.T) {
+	s, _ := contractServer(t)
+	firstInFetch := make(chan struct{})
+	releaseFirst := make(chan struct{})
+	oldFetch := fetchPictureFn
+	t.Cleanup(func() { fetchPictureFn = oldFetch })
+	fetchPictureFn = func(_ *Server, _ string, dest string, _ time.Duration, _ string) error {
+		if strings.Contains(dest, "甲帖") {
+			close(firstInFetch)
+			<-releaseFirst
+		}
+		return os.WriteFile(dest, []byte("fake-image"), 0o644)
+	}
+
+	for i, sid := range []string{"1111111111111111", "2222222222222222"} {
+		if err := persistScanItems(sid, []string{"https://pbs.twimg.com/media/" + sid + "?format=jpg"}); err != nil {
+			t.Fatal(err)
+		}
+		_ = i
+	}
+	run := func(sid, title, url string, done chan<- struct{}) {
+		body, _ := json.Marshal(imageDownloadIn{SID: sid, URL: url, Title: title, Items: []string{"https://pbs.twimg.com/media/" + sid + "?format=jpg"}})
+		w := httptest.NewRecorder()
+		s.handleImageDownload(w, httptest.NewRequest("POST", "/api/images/download", strings.NewReader(string(body))))
+		if done != nil {
+			close(done)
+		}
+	}
+
+	firstDone := make(chan struct{})
+	go run("1111111111111111", "甲帖", "https://x.com/a/status/1", firstDone)
+	select {
+	case <-firstInFetch:
+	case <-time.After(3 * time.Second):
+		close(releaseFirst)
+		t.Fatal("第一个请求没有进入下载阶段")
+	}
+
+	secondDone := make(chan struct{})
+	go run("2222222222222222", "乙帖", "https://x.com/b/status/2", secondDone)
+	select {
+	case <-secondDone:
+	case <-time.After(2 * time.Second):
+		close(releaseFirst)
+		<-firstDone
+		<-secondDone
+		t.Fatal("不同标题夹的保存被串行阻塞：编号预留的锁覆盖了下载阶段")
+	}
+
+	close(releaseFirst)
+	<-firstDone
+}
