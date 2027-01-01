@@ -489,3 +489,30 @@ func TestClassifyPinnedVerdicts(t *testing.T) {
 		}
 	}
 }
+
+// 抖音只有帖子级地址才该按「可能是图文」改道：主页、直播间失败时不能误报
+// 「已改为识别图片」，也不能被压到 60 秒探测预算。
+func TestDouyinImageCapableOnlyForPosts(t *testing.T) {
+	for _, u := range []string{
+		"https://www.douyin.com/video/7721336434518725499",
+		"https://www.douyin.com/video/7721336434518725499/",
+		"https://www.douyin.com/note/7721336434518725499",
+	} {
+		if !ImageCapable(u) {
+			t.Errorf("%s 应视为可能含图的抖音帖子", u)
+		}
+	}
+	for _, u := range []string{
+		"https://www.douyin.com/user/MS4wLjABAAAA",
+		"https://live.douyin.com/123456789",
+		"https://www.douyin.com/",
+		"https://www.douyin.com/video/abc",
+	} {
+		if ImageCapable(u) {
+			t.Errorf("%s 不是帖子级地址，不该改道图片通道", u)
+		}
+	}
+	if got := AsNoVideo("unsupported", "https://www.douyin.com/user/MS4wLjABAAAA"); got != "unsupported" {
+		t.Errorf("抖音主页失败不应改成 no_video，实际 %s", got)
+	}
+}
