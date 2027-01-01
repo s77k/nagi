@@ -388,3 +388,59 @@ func TestNextImageIndexContinuesNumbering(t *testing.T) {
 		t.Errorf("目录不存在该回 0，实际 %d", got)
 	}
 }
+
+// 抖音分享页折成 /note/ 后由 Go 侧详情接口直取，不需要 gallery-dl.exe：
+// 缺 gallery-dl 时也不能在第一道闸就回 503（短链展开与规范化要排在缺工具判定之前）。
+func TestImageScanDouyinShareWithoutGalleryDL(t *testing.T) {
+	s, _ := contractServer(t) // 临时根目录没有 bin/gallery-dl.exe
+	oldScan := scanImagePost
+	t.Cleanup(func() { scanImagePost = oldScan })
+	var gotURL string
+	scanImagePost = func(_ context.Context, u string, _ config.Settings) (gallerydl.Result, error) {
+		gotURL = u
+		return gallerydl.Result{PureImages: true, Title: "图文", Items: []gallerydl.Item{{URL: "https://img.example/a.jpg"}}}, nil
+	}
+	body, _ := json.Marshal(imageScanIn{URL: "https://www.iesdouyin.com/share/note/7721336434518725499"})
+	w := httptest.NewRecorder()
+	s.handleImageScan(w, httptest.NewRequest("POST", "/api/images/scan", strings.NewReader(string(body))))
+	if w.Code != http.StatusOK {
+		t.Fatalf("缺 gallery-dl 时抖音分享页不应回 %d：%s", w.Code, w.Body.String())
+	}
+	if gotURL != "https://www.douyin.com/note/7721336434518725499" {
+		t.Fatalf("应折叠成主站 /note/ 再扫描，实际 %q", gotURL)
+	}
+	var d struct {
+		OK   bool
+		SID  string
+		Item []map[string]any
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &d)
+	if !d.OK || d.SID == "" {
+		t.Fatalf("应返回勾选器结果，实际 %s", w.Body.String())
+	}
+}
+
+// v.douyin.com 短链在缺 gallery-dl 时也要先展开再判：落到 /note/ 或 /video/
+// 就走 Go 侧详情接口，不该被第一道缺工具闸拦成 503。
+func TestImageScanDouyinShortLinkWithoutGalleryDL(t *testing.T) {
+	s, _ := contractServer(t)
+	oldScan, oldFollow := scanImagePost, followShortLink
+	t.Cleanup(func() { scanImagePost, followShortLink = oldScan, oldFollow })
+	var gotURL string
+	scanImagePost = func(_ context.Context, u string, _ config.Settings) (gallerydl.Result, error) {
+		gotURL = u
+		return gallerydl.Result{PureImages: true, Title: "图文", Items: []gallerydl.Item{{URL: "https://img.example/a.jpg"}}}, nil
+	}
+	followShortLink = func(context.Context, string, config.Settings) (string, error) {
+		return "https://www.douyin.com/note/7721336434518725499", nil
+	}
+	body, _ := json.Marshal(imageScanIn{URL: "https://v.douyin.com/abc123/"})
+	w := httptest.NewRecorder()
+	s.handleImageScan(w, httptest.NewRequest("POST", "/api/images/scan", strings.NewReader(string(body))))
+	if w.Code != http.StatusOK {
+		t.Fatalf("缺 gallery-dl 时抖音短链不应回 %d：%s", w.Code, w.Body.String())
+	}
+	if gotURL != "https://www.douyin.com/note/7721336434518725499" {
+		t.Fatalf("短链应展开成主站 /note/ 再扫描，实际 %q", gotURL)
+	}
+}
