@@ -49,6 +49,17 @@ type imageScanIn struct {
 	URL string `json:"url"`
 }
 
+// douyinScanWithoutGalleryDL 判这条链接是否可能是不需要 gallery-dl 的抖音帖子：
+// 要么折规范后已是主站 /note/ 或 /video/<id>，要么是 v.douyin.com 短链（展开后
+// 可能落到这两类）。其他链接缺 gallery-dl 时仍应直接 503，不联网展开。
+func douyinScanWithoutGalleryDL(raw string) bool {
+	if gallerydl.DouyinPost(gallerydl.Canonical(raw)) {
+		return true
+	}
+	u, err := url.Parse(strings.TrimSpace(raw))
+	return err == nil && strings.EqualFold(u.Hostname(), "v.douyin.com")
+}
+
 // handleImageScan 把帖子链接交给 gallery-dl，列出这一条帖子里的图。
 // 扫描从「浏览器渲染页面、在 DOM 里扒 <img>」换成站点 API 精确抽取：推荐流
 // 头像、相关帖的图混进来，那是 DOM 扫描的结构性缺陷；API 只认帖子短代码，
@@ -64,10 +75,11 @@ func (s *Server) handleImageScan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// 缺 gallery-dl 是安装问题，先报掉，不必为一条注定用不了的链接去联网展开短链。
-	// 抖音图文帖由 Go 侧详情接口直取，不依赖 gallery-dl.exe，单独放行。
-	if !gallerydl.DouyinPost(body.URL) && gallerydl.Exe() == "" {
+	// 抖音帖子由 Go 侧详情接口直取、不依赖 gallery-dl.exe：除已折成主站帖子地址
+	// 的链接外，v.douyin.com 短链展开后也可能是图文帖，同样放行到展开之后再判。
+	if gallerydl.Exe() == "" && !douyinScanWithoutGalleryDL(body.URL) {
 		writeErr(w, http.StatusServiceUnavailable,
-			"程序目录的 bin 文件夹里没有 gallery-dl.exe，图文识别用不了。到「设置 → 维护 → 环境与更新」点「检查更新」后可下载安装，或手动把它放进 bin 文件夹再试")
+			"程序目录的 bin 文件夹里没有 gallery-dl.exe，图文识别用不了。到「设置 → 维护 → 环境与更新」点「下载」安装，或手动把它放进 bin 文件夹再试")
 		return
 	}
 	// 分享短链先展开（t.co / b23.tv / v.douyin.com 等本身没有帖子形状），
@@ -81,6 +93,12 @@ func (s *Server) handleImageScan(w http.ResponseWriter, r *http.Request) {
 	if !gallerydl.Scannable(body.URL) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false,
 			"error": "图文识别认这五种链接：Instagram 帖子（/p/、/reel/、/share/…）、X 帖子（/status/…）、B站图文动态（/opus/…）、抖音图文帖（/note/、/video/ 图文）、TikTok 图集（/@用户/photo/…）。主页和视频链接不归它管"})
+		return
+	}
+	// 展开后最终确认：不是抖音帖子又缺 gallery-dl，照样按安装问题报掉。
+	if !gallerydl.DouyinPost(body.URL) && gallerydl.Exe() == "" {
+		writeErr(w, http.StatusServiceUnavailable,
+			"程序目录的 bin 文件夹里没有 gallery-dl.exe，图文识别用不了。到「设置 → 维护 → 环境与更新」点「下载」安装，或手动把它放进 bin 文件夹再试")
 		return
 	}
 
@@ -370,27 +388,20 @@ func (s *Server) handleImageDownload(w http.ResponseWriter, r *http.Request) {
 	// 队列卡片：和视频任务共用 Task，卡片才长得一样（11-03 他的口径）。
 	task := s.eng.AddImageSet(body.URL, body.Title, siteKey, len(body.Items), folder)
 	var finalBytes int64
-	var saved, failed, skipped int
-	var failures []string
-	func() {
-		// 「读已有编号」到「全部写完」必须在同一把锁内：否则并发落进同一个
-		// 标题夹的两个请求会读到同一个 top 而分配出相同编号（§8 P1 遗留）。
-		// 卡片与进度回调在锁内只做内存操作；网络下载串行只影响极少数同标题
-		// 并发保存的情形，换来不重号、不互相覆盖。
-		imageSaveMu.Lock()
-		defer imageSaveMu.Unlock()
-		start := nextImageIndex(folder)
-		saved, failed, skipped, failures = saveImages(body.Items, folder, start,
-			func(raw, dest string) error {
-				return fetchPictureFn(s, raw, dest, 60*time.Second, cookieHeader)
-			},
-			func(done int, bytes int64) {
-				finalBytes = bytes // 回调串行，saveImages 等全部 worker 结束才返回。
-				s.eng.ImageSetProgress(task.ID, done, bytes)
-			},
-			func() bool { return s.eng.Stopped(task.ID) },
-		)
-	}()
+	// 只有编号预留需要互斥：文件写入与网络下载都不持锁，不同标题夹的保存
+	// 互不阻塞。
+	start := reserveImageNumbers(folder, len(body.Items))
+	defer releaseImageNumbers(folder)
+	saved, failed, skipped, failures := saveImages(body.Items, folder, start,
+		func(raw, dest string) error {
+			return fetchPictureFn(s, raw, dest, 60*time.Second, cookieHeader)
+		},
+		func(done int, bytes int64) {
+			finalBytes = bytes // 回调串行，saveImages 等全部 worker 结束才返回。
+			s.eng.ImageSetProgress(task.ID, done, bytes)
+		},
+		func() bool { return s.eng.Stopped(task.ID) },
+	)
 
 	// 行已经被删（用户中途把卡片删了）就不能再写 provenance：卡片没了记录还在，
 	// 素材库里就是一条指向不存在任务的幽灵出处。判据用 TaskByID（行在才写），
@@ -459,10 +470,59 @@ func (s *Server) handleImageDownload(w http.ResponseWriter, r *http.Request) {
 // 不在扫描根里，靠选择器关闭时整目录回收、弃扫的由 dropStaleScanCaches 按 24h 收掉。
 var partSeq atomic.Uint64
 
-// imageSaveMu 串行化「读文件夹已有编号 → 写入新图」的保存段：两个并发请求落进
-// 同一个标题夹时，若不串行，两边 nextImageIndex 会读到同一个 top，分配出相同
-// 编号（§8 P1 遗留；_src.txt 已改成追加不受影响，只有编号冲突）。
-var imageSaveMu sync.Mutex
+// 同一标题夹的并发保存要共用一段连续编号（§8 P1 遗留），但**锁只覆盖编号
+// 预留**：若把整段 saveImages 锁住，网络下载（每张最长 60 秒）会被串行化，
+// 两个毫不相干的帖子也会互相阻塞。这里按文件夹记录「已预留到哪」，在途批次
+// 全部结束才回收记录；之后再来请求会重新读目录已有编号。
+type imageNumberReservation struct {
+	next   int // 下一个可分配的起始序号（saveImages 的 start）
+	active int // 正在进行的保存批次数
+}
+
+var (
+	imageNumberMu sync.Mutex
+	imageNumbers  = map[string]*imageNumberReservation{}
+)
+
+func imageNumberKey(folder string) string {
+	// Windows 文件系统大小写不敏感：同名标题只差大小写也必须落进同一个槽。
+	return strings.ToLower(filepath.Clean(folder))
+}
+
+// reserveImageNumbers 在锁内为 folder 的 n 张图预留一段连续编号。
+func reserveImageNumbers(folder string, n int) int {
+	if n < 1 {
+		n = 1
+	}
+	key := imageNumberKey(folder)
+	imageNumberMu.Lock()
+	defer imageNumberMu.Unlock()
+	slot := imageNumbers[key]
+	if slot == nil {
+		slot = &imageNumberReservation{next: nextImageIndex(folder)}
+		imageNumbers[key] = slot
+	}
+	start := slot.next
+	slot.next += n
+	slot.active++
+	return start
+}
+
+// releaseImageNumbers 结束本批保存：所有在途批次都退出后才删槽，避免提前
+// 丢失高水位、让正在重叠的下一批回退到已被占用的编号。
+func releaseImageNumbers(folder string) {
+	key := imageNumberKey(folder)
+	imageNumberMu.Lock()
+	defer imageNumberMu.Unlock()
+	slot := imageNumbers[key]
+	if slot == nil {
+		return
+	}
+	slot.active--
+	if slot.active <= 0 {
+		delete(imageNumbers, key)
+	}
+}
 
 // fetchPictureFn 是图片下载的测试接缝：单测替换它，不连真站点（fetchPicture
 // 会拒绝本机/内网地址，单测没法用 httptest 当图源）。
