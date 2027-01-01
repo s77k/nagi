@@ -163,6 +163,8 @@ func TestKnownImageOnly(t *testing.T) {
 		"https://x.com/chiharu_okr/status/2114692026306646175",
 		"https://www.douyin.com/video/7696107398611717403",
 		"https://www.tiktok.com/@someone/video/7423456789012345678",
+		"https://www.tiktok.com/@someone/video/7423456789012345678/photo/1",
+		"https://www.tiktok.com/@someone/photo/abc",
 	}
 	for _, u := range no {
 		if KnownImageOnly(u) {
