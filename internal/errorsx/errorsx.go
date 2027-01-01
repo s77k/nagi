@@ -3,10 +3,17 @@ package errorsx
 
 import (
 	"net/url"
+	"regexp"
 	"strings"
 
 	"nagi/internal/textutil"
 )
+
+// tiktokPhotoPathRe 与 gallerydl 的 ttPhotoRe 等价（只看 path，host 另行判断）：
+// 必须是 /@用户/photo/<数字> 的帖子级地址。两者必须同一判据——errorsx 若用
+// strings.Contains(path, "/photo/")，像 /@u/video/1/photo/1 会被判成「已改识图」
+// 而图片门槛拒绝，用户就会看到一次没有后续的失败。
+var tiktokPhotoPathRe = regexp.MustCompile(`^/@[a-z0-9_.-]+/photo/[0-9]+/?$`)
 
 type pattern struct {
 	frag   string
@@ -430,7 +437,7 @@ func KnownImageOnly(rawURL string) bool {
 	case hostUnder(host, "tiktok.com"):
 		// TikTok 图集帖 /@user/photo/<id>：yt-dlp 只认 /video/，图片由
 		// gallery-dl 的 TiktokPostExtractor 处理；/video/ 照旧走视频探测。
-		return strings.Contains(path, "/photo/")
+		return tiktokPhotoPathRe.MatchString(path)
 	}
 	return false
 }
@@ -443,7 +450,7 @@ func ImageCapable(rawURL string) bool {
 	}
 	host, path := splitURL(rawURL)
 	if hostUnder(host, "tiktok.com") {
-		return strings.Contains(path, "/photo/")
+		return tiktokPhotoPathRe.MatchString(path)
 	}
 	for _, h := range []string{"instagram.com", "instagr.am", "x.com", "twitter.com", "douyin.com"} {
 		if host == h || strings.HasSuffix(host, "."+h) {
