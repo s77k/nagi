@@ -163,6 +163,7 @@ go build -trimpath -ldflags "-s -w -H=windowsgui" -o nagi.exe .
 - **P-15** Twitch 直播卡片规范化：`BuildPreview` 的平台显示名改用 `cookies` 站点表的显示名（`TwitchStream` → `Twitch`，与自研直播的站点口径一致，未识别站点才回退提取器键）；`CheckWindow` 识别 `twitch:stream`/`TwitchStream`，按 Twitch「从开头」走本场回放（VOD）的语义给出可回溯结论与提示，不再套用 YouTube 式 HLS 序号判据（Twitch 清单序号从开播累计，会被误判成开头已滚出）；前端录制起点提示按 Twitch 回放语义显示；`RequeueLive` 重建续录任务时补齐 `platform`、`published`、`thumbnail`、`duration`、`live_cap`、`live_status`、`window` 等元数据，第二段录制卡与素材库条目不再丢平台/封面。
 - **P-16** 缺失工具的程序内下载安装（2026-12-27）：`resolveLatest` 统一检查与直接下载的版本/地址解析；`gallery-dl` 加入组件列表，tag 从 Codeberg `releases/latest` 跳转取得（GitHub 仓库只发源码），展示版本去掉 `v` 前缀。组件缺失时页面显示「未安装」与「下载」按钮，不必先点「检查更新」，后端现查同版本地址后复用下载、SHA-256 校验、落位、复验与回滚链路；`planUpdateTargets` 区分「替换项目内已有文件」与「首次安装到项目 `bin/`」，拒绝替换系统 PATH 程序与解释器型自定义 `yt-dlp` 命令；`placeFiles` / `restoreFiles` 支持无 `.bak` 的首次安装回滚；安装完成后前端自动刷新自检与环境状态。`bgutil-pot` 因资产名不固定仍需手动放置。
 - **P-17** 抖音图文帖识别与取图（2026-12-28）：根因是 `gallery-dl` 1.32.21 没有抖音提取器、`yt-dlp` 的 `DouyinIE` 对 `media_type=2` 图文帖只把 `video.play_addr` 的 `.mp3` 背景音乐当视频吐出（或对 `/note/<id>` 报 `Unsupported URL`），正文图在详情接口 `aweme_detail.images` 里。新增 `internal/gallerydl/douyin.go`：帖子级门槛 `/note/<id>`、`/video/<id>`，按 `plugins/douyin-argus` 同一套协议请求 `aweme/v1/web/aweme/detail/`（Go 的 `Header.Set` 会规范化头名，必须直接写 `req.Header["x-tt-argus"]` 与 `["uifid"]` 小写键），把 `images[].url_list` 优先挑 jpeg 直链与宽高折成图片通道 `Result`，不依赖 `bin/gallery-dl.exe`；`errorsx.KnownImageOnly` 短路 `/note/<id>`、`ImageCapable` 纳入 `douyin.com`，`/api/parse` 直接提示「已改为识别图片」，`/api/images/scan` 门槛与文案同步放行。实测 `https://www.douyin.com/note/7721336434518725499` 抽出 2 张 jpeg（2166×2160、2160×2876），直链带本站 cookies 下载 HTTP 200 / `image/jpeg`。**同日追加 `/video/<id>` 形态**：网页地址栏与 `modal_id` 折规范后都是 `/video/`，yt-dlp 对它会“解析成功”并只产出背景音乐 mp3（实测成品为 29 秒 `.mp3`）；`handleParse` 在 `KnownImageOnly` 之后、Instagram 预扫之前对 `DouyinPost && !DouyinNote` 先调 `scanPost` 做图文预判，`PureImages` 时 `AcceptImages` 直接进勾选器、否则回 `no_video` 提示，详情接口失败则记录日志并继续正常视频探测（不阻断）。真机 `/api/parse` 对 `https://www.douyin.com/video/7721336434518725499` 返回 `ok:true`、2 张图、标题「长安安安（求关注版） · 7721336434518725499」；单测 `internal/server/douyin_parse_test.go` 覆盖图文直达、纯视频、扩展请求、预判失败四种分流。**同日全平台识别审计补充**：① 抖音单音频 `douyin.com/music/<id>`（原声/音乐页）：yt-dlp 无适配器、页面无 `RENDER_DATA` 音乐详情，改由插件新增 `DouyinMusicIE`（普通插件提取器，不能用 override 子类改 `_VALID_URL`——yt-dlp 按基类 `DouyinIE` 的 `/video/` 分派，override 只替换方法不换匹配）请求 `/aweme/v1/web/music/detail/` 取 `music_info.play_url`，回单条 mp3 info；`DouyinNoteIE` 对 `/note/<id>` 给出「走图片通道」的明确 expected 错误；② `BuildPreview` 在 `formats` 为空且 info 自带 `url` 时用 `info` 自身补一条格式（Kind 按 `vcodec/acodec` 判出 `audio`），否则原声页预览卡没有档位行；③ `CanonicalURL` 把 `iesdouyin.com/share/note|slides/<id>` 折成主站 `/note/<id>`（实测 302 目标），`ExternalIDOf` 认 `/note/`、`/music/`；④ TikTok 图集 `tiktok.com/@user/photo/<id>`：yt-dlp 只认 `/video/`，gallery-dl 有 `TiktokPostExtractor`，`KnownImageOnly` / `ImageCapable` 精确到 `/photo/`、`gallerydl.Scannable` 放行 `ttPhotoRe`，视频帖与主页照旧不放行；⑤ 真机 `/api/parse` 验证：`music/7717695908791470882` → `ok:true` 预览（抖音、29 秒、1 条 `audio` 档、presets `best/audio`），`video/7721336434518725499` → 2 张图，`note/...` 与 `iesdouyin.com/share/note/...` → `no_video` → `/api/images/scan` 2 张图，真实视频 `video/7696107398611717403` → 84 个格式（未受影响）。
+- **P-18** 识别判据一致化与图片保存并发加固（2027-01-01）：① `errorsx` 的 TikTok 图集判定原先用 `strings.Contains(path, "/photo/")`，比 `gallerydl.ttPhotoRe` 宽（`/@u/video/1/photo/1` 会被判成「已改识图」而图片门槛拒绝，用户只看到一次没有后续的失败）；统一为同形状的 `tiktokPhotoPathRe`（`^/@[a-z0-9_.-]+/photo/[0-9]+/?$`），`KnownImageOnly` 与 `ImageCapable` 共用。② `/api/images/scan` 拒绝文案补上 TikTok 图集，并把「四种」改为「五种」。③ 同标题夹的并发图片保存：`handleImageDownload` 用包级 `imageSaveMu` 把「`nextImageIndex` → `saveImages` 全部写完」串行化，修复 §8 P1 遗留的并发重号/覆盖问题；新增 `fetchPictureFn` 测试接缝与 `TestConcurrentImageDownloadsDoNotReuseNumbers`（两帖同标题并发，断言编号 001/002 不重复）。
 
 **W · 窗口、进程与退出**
 
@@ -430,7 +431,7 @@ FFmpeg 的实际选择顺序是：手填且存在的路径 → 项目内 `bin/ff
 
 ### 6.3 图文识别与选图下载
 
-- 帖子级门槛：Instagram `/p/`、X `/status/` 与 `/photo/N`、B 站 `/opus/`、`/read/cv` 及其动态折叠链接。主页和时间线不进入选图器。
+- 帖子级门槛：Instagram `/p/`、X `/status/` 与 `/photo/N`、B 站 `/opus/`、`/read/cv` 及其动态折叠链接、抖音 `/note/` 与 `/video/`（图文由 `scanDouyin` 判）、TikTok `/@用户/photo/<id>`。主页与时间线不进入选图器；TikTok 的路径判据在 `errorsx`（`tiktokPhotoPathRe`）与 `gallerydl`（`ttPhotoRe`）保持同一形状。
 - Instagram `/share/<码>` 短链：现已纳入 `gallerydl.InstagramPost` 预扫与 `Scannable` 门槛；预扫未直接判定纯图时继续视频探测，失败后从 yt-dlp 输出取规范 `webpage_url`（如 `/p/<短码>/`）复用清单或补扫并进选图器；其它调用方拿回 `resolved_url` 再扫描。
 - 分享短链展开（`internal/server/shortlink.go`）：白名单仅收 `t.co`、`b23.tv`、`v.douyin.com`、`vm.tiktok.com`、`vt.tiktok.com` 及 `tiktok.com/t/`；每跳经 `unsafeStreamHost` 校验、上限 6 跳、单链 8 秒超时；`/api/tasks/batch` 最多 6 路并发展开并共享 15 秒总时限。展开失败或超时时回退原链接继续下游流程。
 - 离线规范化（`ytdlp.CanonicalURL` / `gallerydl.Canonical`）：覆盖 Instagram（`instagr.am`/`m.instagram.com`、用户名层、`/reels/`、`/share/`）、X（`twitter.com`/`mobile.`/`m.`、`/i/web/status`、`/photo|video/N`）、B 站（`t.bilibili.com`、`m.bilibili.com`、`/dynamic/` 折到 `/opus/` 并要求数字边界）、YouTube（`m.`/`music.`/`youtube-nocookie.com/embed/`/`/v/` 并保留查询参数）、niconico（`nico.ms` 折到主站或生放送）、抖音（`modal_id`、`iesdouyin.com/share/video/`）与 Twitch（`m.twitch.tv`）。
@@ -507,7 +508,7 @@ FFmpeg 的实际选择顺序是：手填且存在的路径 → 项目内 `bin/ff
 - 图片保存工作项默认带失败状态，只有正常完成才覆盖为成功；外层 panic 恢复不能让失败项变成成功。
 - 进度回调与字节累计共用一把互斥锁，并使用 `defer` 释放。回调 panic 不能永久阻塞其它工作线程。
 - 成品夹里的 `_src.txt` 是**一行一个来源**：同名不同来源的两个帖子落进同一个夹子时追加，不覆盖先来那组的出处。
-- 同图集并发保存的**编号分配**仍未处理；HTTP 连接复用已在 P-10 落地（`proxy.ClientFor` 按代理串共享 Transport），原图重复传输优化仍见 §8。
+- 同图集并发保存的**编号分配**已由包级 `imageSaveMu` 串行化（`nextImageIndex` → `saveImages` 全部写完在同一把锁内，P-18）；HTTP 连接复用已在 P-10 落地（`proxy.ClientFor` 按代理串共享 Transport），原图重复传输优化仍见 §8。
 
 ### 7.7 对账与出处
 
@@ -622,7 +623,6 @@ FFmpeg 的实际选择顺序是：手填且存在的路径 → 项目内 `bin/ff
 
 | 优先级 | 项目 | 成本/风险 | 验收条件 |
 |---|---|---|---|
-| P1 | 同名或同目录图集并发保存的编号与来源一致性 | 中/中 | 两个并行任务不重号、不覆盖原件，不同来源仍可追溯（`_src.txt` 已改成追加、不覆盖；**编号**仍未加锁） |
 | P1 | Instagram 快路径和视频辅助探测的实测优化 | 中/中 | 对比纯图、视频、混合帖的 P50/P90，混合帖不漏视频 |
 | P1 | 原图重复传输优化 | 中/中 | 同一帖子重复保存不重复拉取已存在哈希图（需确认语义）；不能用缩略图替代原图 |
 | P1 | 辅助直播补查与探测完整接入请求上下文 | 中/中 | 取消后不再产生独立等待；不改变非取消路径的录制结果 |
@@ -633,7 +633,7 @@ FFmpeg 的实际选择顺序是：手填且存在的路径 → 项目内 `bin/ff
 | P2 | 把临时 Node.js VM 异步测试持久化 | 小/低 | 素材库乱序和扩展恢复顺序成为仓库内可重复测试 |
 | P2 | 用真实响应形状的契约测试替换源码字面锚点 | 中/低 | `routes_contract_test.go` 后半段的「恰好 N 处」「距离 ≤ 200 字符」类断言退场 |
 
-已落地、不再列入本表的项：对账三态与整轮闸门（D-01～D-06）、受保护暂存子路径（S-03）、升级完整性校验与在用路径（P-02～P-06）、批量入队规范化（P-07）、图片口白名单（I-06、I-07）、界面文案清理与扩展完善（U-05、U-06）、图片/缩略图 HTTP 连接复用（P-10）、下载启动分阶段计时（P-11）、B 站直播主播名并行预取（P-12）、首屏 SSE 首次 hello 不重复拉取 env/任务、短链展开结果缓存与响应体排空、图片扫描缺 gallery-dl 先报错、代理切换时释放缓存 Transport、gallerydl 与 ytdlp 共用一份链接规范化规则、抖音点播 Argus 插件（P-14）、Twitch 直播卡片与续录元数据（P-15）等，完整清单见 §3.3。
+已落地、不再列入本表的项：对账三态与整轮闸门（D-01～D-06）、受保护暂存子路径（S-03）、升级完整性校验与在用路径（P-02～P-06）、批量入队规范化（P-07）、图片口白名单（I-06、I-07）、界面文案清理与扩展完善（U-05、U-06）、图片/缩略图 HTTP 连接复用（P-10）、图集并发保存编号加锁（P-18）、下载启动分阶段计时（P-11）、B 站直播主播名并行预取（P-12）、首屏 SSE 首次 hello 不重复拉取 env/任务、短链展开结果缓存与响应体排空、图片扫描缺 gallery-dl 先报错、代理切换时释放缓存 Transport、gallerydl 与 ytdlp 共用一份链接规范化规则、抖音点播 Argus 插件（P-14）、Twitch 直播卡片与续录元数据（P-15）等，完整清单见 §3.3。
 
 保留为「疑似」且本轮未改的两项：手写 SOCKS5 握手与标准库能力重叠，但本实现把 `socks5://` 也按远端域名解析处理（`socks5h` 语义），直接替换会改变 DNS 出口，须先归一化并回归用户名密码认证；只写不读字段（`Event.At`、`tasksDoc.UpdatedAt`、`Report.Total`、`settingsResp.Rebased`）中部分由契约测试或磁盘 JSON 格式锁定，删除收益低于风险。
 
